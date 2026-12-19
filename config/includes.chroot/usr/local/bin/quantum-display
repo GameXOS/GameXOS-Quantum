@@ -79,7 +79,7 @@ def main():
         if action == "settings":
             return subprocess.call(["kcmshell6", "kcm_kscreen"])
         if action == "status":
-            return subprocess.call(["kscreen-doctor", "-o"])
+            return subprocess.call(["kscreen-doctor", "-o"], timeout=10)
         raw = subprocess.check_output(["kscreen-doctor", "-j"], timeout=10)
         data = json.loads(raw)
         print({"vrr": vrr, "recommend": recommend, "modes": modes}[action](data))
