@@ -7,11 +7,18 @@ case "${1:-status}" in
   ;;
  monitor)
   found=0
-  for card in /sys/class/drm/card[0-9]*; do
-   case "${card##*/}" in *-*) continue;; esac
+  for card in "${QUANTUM_DRM_ROOT:-/sys/class/drm}"/card[0-9]*; do
+   case "${card##*/}" in card*[!0-9]) continue;; esac
+   case "${card##*/card}" in *[!0-9]*) continue;; esac
    [ -d "$card/device" ] || continue
    found=1
    printf '%s\n' "${card##*/}"
+   if [ -L "$card/device/driver" ]; then
+    driver=$(readlink "$card/device/driver") || driver=unknown
+    printf '  driver: %s\n' "${driver##*/}"
+   else
+    printf '  driver: unbound-or-unavailable\n'
+   fi
    for key in vendor device gpu_busy_percent mem_info_vram_total mem_info_vram_used; do
     [ -r "$card/device/$key" ] || continue
     value=$(cat "$card/device/$key" 2>/dev/null) || continue
