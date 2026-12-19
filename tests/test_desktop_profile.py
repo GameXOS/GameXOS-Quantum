@@ -50,3 +50,15 @@ class DesktopProfileTest(unittest.TestCase):
         result, calls = self.apply("ultra", reload_code=7)
         self.assertEqual(result, 7)
         self.assertEqual(len(calls), 5)
+
+
+    def test_status_reads_effective_kde_settings_without_user_file(self):
+        with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.Path, "exists", return_value=False), patch.object(profile.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "true", "")) as calls:
+            self.assertEqual(profile.main(), 0)
+        self.assertEqual([call.args[0][-3] for call in calls.call_args_list], list(profile.EFFECTS))
+        self.assertTrue(all(call.kwargs["timeout"] == 10 for call in calls.call_args_list))
+
+    def test_status_read_failure_is_not_success(self):
+        with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", return_value=subprocess.CompletedProcess([], 7, "", "read failed")) as calls:
+            self.assertEqual(profile.main(), 7)
+        self.assertEqual(calls.call_count, 1)
