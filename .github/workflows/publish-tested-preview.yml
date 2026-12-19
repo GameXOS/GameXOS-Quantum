@@ -25,4 +25,20 @@ jobs:
           sha256sum -c GameXOS-Quantum.iso.sha256
           split -b 1900M -d -a 2 GameXOS-Quantum.iso GameXOS-Quantum.iso.part-
           sha256sum GameXOS-Quantum.iso.part-* > parts.sha256
-          gh release create quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --target 403f12886ad8521290471832d9da711bd2336e92 --prerelease --title "GameXOS Quantum Development Preview" --notes "Development preview from successful build 50532179926. Boot reported by project owner; independent QEMU verification pending. Download all ISO parts and concatenate in numeric order, then verify the original SHA256. Not a stable release." GameXOS-Quantum.iso.part-* parts.sha256 GameXOS-Quantum.iso.sha256 boot-report.txt
+          if ! gh release view quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --target 403f12886ad8521290471832d9da711bd2336e92 --prerelease --title "GameXOS Quantum Development Preview" --notes "Development preview from successful build 50532179926. Boot reported by project owner; independent QEMU verification pending. Download all ISO parts and concatenate in numeric order, then verify the original SHA256. Not a stable release." GameXOS-Quantum.iso.part-* parts.sha256 GameXOS-Quantum.iso.sha256 boot-report.txt
+          else
+            gh release upload quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --clobber GameXOS-Quantum.iso.part-* parts.sha256 GameXOS-Quantum.iso.sha256 boot-report.txt
+          fi
+      - name: Announce verified release on Telegram
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          url=$(gh release view quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --json url --jq .url)
+          gh release view quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -q '^parts.sha256$'
+          message=$(printf 'GameXOS Quantum Development Preview is now available!\nBuild: 50532179926\nBoot confirmed by the project owner. Experimental prerelease; not a stable release.\nDownload: %s' "$url")
+          for chat in @gamexoschat @gamexos; do
+            curl --fail-with-body -sS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=$chat" --data-urlencode "text=$message" | jq -e '.ok == true'
+          done
