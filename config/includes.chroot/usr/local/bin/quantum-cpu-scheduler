@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Read scheduler pressure and runnable tasks without changing kernel settings."""
 import json
+import math
 from pathlib import Path
 
 def report(root=Path('/proc')):
@@ -8,15 +9,27 @@ def report(root=Path('/proc')):
     try:
         fields = (root/'loadavg').read_text().split()
         running, total = map(int, fields[3].split('/'))
-        result['load'] = {'1m': float(fields[0]), '5m': float(fields[1]), '15m': float(fields[2]), 'runnable': running, 'tasks': total}
+        averages = [float(value) for value in fields[:3]]
+        if not all(math.isfinite(value) and value >= 0 for value in averages) or not 0 <= running <= total:
+            raise ValueError('invalid load counters')
+        result['load'] = {'1m': averages[0], '5m': averages[1], '15m': averages[2], 'runnable': running, 'tasks': total}
     except (OSError, ValueError, IndexError):
         pass
     try:
         pressure = {}
         for line in (root/'pressure/cpu').read_text().splitlines():
+            if not line.strip():
+                continue
             kind, *fields = line.split()
-            pressure[kind] = {k: int(v) if k == 'total' else float(v) for k,v in (field.split('=',1) for field in fields)}
-        result['cpu_pressure'] = pressure
+            values = {k: int(v) if k == 'total' else float(v) for k,v in (field.split('=',1) for field in fields)}
+            if not {'avg10', 'avg60', 'avg300', 'total'} <= values.keys():
+                raise ValueError('incomplete PSI counters')
+            if values['total'] < 0 or any(not 0 <= values[k] <= 100 for k in ('avg10', 'avg60', 'avg300')):
+                raise ValueError('invalid PSI counters')
+            if any(not math.isfinite(v) for k,v in values.items() if k != 'total'):
+                raise ValueError('non-finite PSI counter')
+            pressure[kind] = values
+        result['cpu_pressure'] = pressure or None
     except (OSError, ValueError):
         pass
     return result
