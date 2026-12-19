@@ -1,0 +1,45 @@
+name: Telegram administrator management
+on:
+  workflow_dispatch:
+    inputs:
+      user_id:
+        description: Telegram numeric user ID
+        required: true
+        type: string
+permissions: {}
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TARGET_ID: ${{ inputs.user_id }}
+    steps:
+      - name: Verify member and grant group administrator rights
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          token=os.environ['TELEGRAM_BOT_TOKEN']
+          if not token: raise SystemExit('Missing bot token')
+          uid=int(os.environ['TARGET_ID'])
+          def api(method, **data):
+              req=urllib.request.Request('https://api.telegram.org/bot'+token+'/'+method,data=json.dumps(data).encode(),headers={'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as r: result=json.load(r)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit('Telegram rejected request: HTTP '+str(e.code)) from None
+              if not result.get('ok'): raise SystemExit('Telegram rejected request')
+              return result['result']
+          chat='@gamexoschat'
+          member=api('getChatMember',chat_id=chat,user_id=uid)
+          if member['user'].get('username','').lower()!='gamexostr':
+              raise SystemExit('Target username does not match')
+          if member['status'] in ('left','kicked'): raise SystemExit('Target is not a member')
+          rights=dict(can_manage_chat=True,can_delete_messages=True,can_manage_video_chats=True,can_restrict_members=True,can_promote_members=True,can_change_info=True,can_invite_users=True,can_pin_messages=True,can_manage_topics=True,is_anonymous=True,can_post_stories=True,can_edit_stories=True,can_delete_stories=True)
+          api('promoteChatMember',chat_id=chat,user_id=uid,**rights)
+          result=api('getChatMember',chat_id=chat,user_id=uid)
+          if result['status'] not in ('administrator','creator'): raise SystemExit('Promotion not verified')
+          missing=[k for k,v in rights.items() if not result.get(k) and result['status']!='creator']
+          if missing: raise SystemExit('Some requested rights not granted: '+', '.join(missing))
+          print('Administrator rights verified')
+          PY
