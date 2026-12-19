@@ -27,3 +27,38 @@ class DisplayTest(unittest.TestCase):
         with patch("sys.argv", ["quantum-display", "settings"]), patch("subprocess.call", return_value=1) as call:
             self.assertEqual(tool["main"](), 1)
             call.assert_called_once_with(["kcmshell6", "kcm_kscreen"])
+
+    def test_recommend_only_current_resolution(self):
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(id=i, size=dict(width=w, height=h), refreshRate=hz)
+                             for i, w, h, hz in [(1, 1920, 1080, 60),
+                                                 (2, 1920, 1080, 144),
+                                                 (3, 1280, 720, 240),
+                                                 (4, 1920, 1080, float("inf")),
+                                                 (5, 1920, 1080, -1)]])
+        result = tool["recommend"](dict(outputs=[screen]))
+        self.assertIn("1920x1080 up to 144 Hz", result)
+        self.assertNotIn("240", result)
+        self.assertIn("not applied", result)
+
+    def test_recommend_unknown_or_disabled(self):
+        screen = dict(name="DP-1", connected=True, enabled=True,
+                      currentModeId="missing", modes=[])
+        self.assertIn("current mode unknown", tool["recommend"](dict(outputs=[screen])))
+        screen["enabled"] = False
+        self.assertIn("No eligible", tool["recommend"](dict(outputs=[screen])))
+
+    def test_vrr_policy_is_not_hardware_capability(self):
+        outputs = [dict(name="DP-" + str(i), connected=True, vrrPolicy=policy)
+                   for i, policy in enumerate([0, 1, 2, None, True])]
+        outputs.append(dict(name="HDMI-1", connected=False, vrrPolicy=2))
+        result = tool["vrr"](dict(outputs=outputs))
+        for label in ("Never", "Always", "Automatic", "not reported"):
+            self.assertIn("VRR policy " + label, result)
+        self.assertEqual(result.count("hardware support not inferred"), 5)
+        self.assertNotIn("HDMI-1", result)
+
+    def test_invalid_json_returns_failure(self):
+        with patch("sys.argv", ["quantum-display", "vrr"]), patch(
+                "subprocess.check_output", return_value=b"invalid"), patch("sys.stderr"):
+            self.assertEqual(tool["main"](), 1)
