@@ -3,5 +3,24 @@ set -eu
 case "${1:-status}" in
  status) powerprofilesctl get; powerprofilesctl list;;
  balanced|power-saver|performance) powerprofilesctl set "$1";;
- *) echo 'Usage: quantum-cpu [status|balanced|power-saver|performance]' >&2; exit 2;;
+ monitor)
+  root=/sys/devices/system/cpu
+  for p in "$root"/cpufreq/policy*; do
+   [ -d "$p" ] || continue
+   printf '%s\n' "${p##*/}"
+   for key in scaling_driver scaling_governor scaling_cur_freq scaling_min_freq scaling_max_freq; do
+    if [ -r "$p/$key" ]; then
+     value=$(cat "$p/$key" 2>/dev/null) || continue
+     printf '  %s: %s\n' "$key" "$value"
+    fi
+   done
+  done
+  for z in /sys/class/thermal/thermal_zone*; do
+   [ -r "$z/temp" ] && [ -r "$z/type" ] || continue
+   temp=$(cat "$z/temp" 2>/dev/null) || continue
+   kind=$(cat "$z/type" 2>/dev/null) || continue
+   printf 'thermal %s: %s mC\n' "$kind" "$temp"
+  done
+  ;;
+ *) echo 'Usage: quantum-cpu [status|monitor|balanced|power-saver|performance]' >&2; exit 2;;
 esac
