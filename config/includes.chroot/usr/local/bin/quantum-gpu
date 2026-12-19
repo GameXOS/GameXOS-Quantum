@@ -22,6 +22,14 @@ case "${1:-status}" in
    for key in vendor device gpu_busy_percent mem_info_vram_total mem_info_vram_used; do
     [ -r "$card/device/$key" ] || continue
     value=$(cat "$card/device/$key" 2>/dev/null) || continue
+    case "$key" in
+     gpu_busy_percent|mem_info_vram_total|mem_info_vram_used)
+      case "$value" in ''|*[!0-9]*) continue;; esac
+      if [ "$key" = gpu_busy_percent ]; then
+       [ "$value" -le 100 ] 2>/dev/null || continue
+      fi
+      ;;
+    esac
     printf '  %s: %s\n' "$key" "$value"
    done
    for sensor in "$card"/device/hwmon/hwmon*/temp[0-9]*_input; do
