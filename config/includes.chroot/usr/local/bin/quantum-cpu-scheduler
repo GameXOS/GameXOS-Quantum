@@ -1,0 +1,25 @@
+#!/usr/bin/python3
+"""Read scheduler pressure and runnable tasks without changing kernel settings."""
+import json
+from pathlib import Path
+
+def report(root=Path('/proc')):
+    result = {'load': None, 'cpu_pressure': None}
+    try:
+        fields = (root/'loadavg').read_text().split()
+        running, total = map(int, fields[3].split('/'))
+        result['load'] = {'1m': float(fields[0]), '5m': float(fields[1]), '15m': float(fields[2]), 'runnable': running, 'tasks': total}
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        pressure = {}
+        for line in (root/'pressure/cpu').read_text().splitlines():
+            kind, *fields = line.split()
+            pressure[kind] = {k: int(v) if k == 'total' else float(v) for k,v in (field.split('=',1) for field in fields)}
+        result['cpu_pressure'] = pressure
+    except (OSError, ValueError):
+        pass
+    return result
+
+if __name__ == '__main__':
+    print(json.dumps(report(), indent=2))
