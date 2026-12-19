@@ -1,4 +1,7 @@
 task-kde-desktop
+xfce4
+xfce4-goodies
+lightdm
 live-boot
 live-config
 linux-image-amd64

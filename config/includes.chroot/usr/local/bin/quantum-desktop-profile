@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+from pathlib import Path
+import json
+
+def choose(kib, gpu):
+    return 'legacy' if kib < 4*1024*1024 or not gpu else 'modern'
+
+def main():
+    mem=int(next(x.split()[1] for x in Path('/proc/meminfo').read_text().splitlines() if x.startswith('MemTotal:')))
+    gpu=any(Path('/dev/dri').glob('renderD*'))
+    profile=choose(mem,gpu)
+    print(json.dumps({'profile':profile,'recommended_session':'xfce' if profile=='legacy' else 'plasma','ram_kib':mem,'render_node':gpu,'note':'Recommendation only; select session at login.'}))
+if __name__=='__main__': main()

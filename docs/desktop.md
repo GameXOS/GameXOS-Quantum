@@ -1,0 +1,2 @@
+# Quantum Adaptive Desktop
+Modern: KDE Plasma with native compositor effects where supported. Legacy: Xfce without compositing, using a static vector wallpaper with baked 3D depth. Both sessions are installed; choose at login. quantum-desktop-profile recommends a session based on RAM and render node availability; it does not automatically switch sessions. Render node availability is not proof of acceleration. Target 64-bit Pentium and newer; actual boot, RAM use and graphics support remain unverified. No overclocking or thermal limit overrides.
