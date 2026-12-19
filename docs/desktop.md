@@ -1,5 +1,13 @@
 # Quantum Modern 3D
 
+Set the current user's KWin effects preset from a Plasma session with
+`quantum-desktop-profile high`, `ultra`, or `extreme`. Use
+`quantum-desktop-profile status` to read the stored effect settings.
+High enables blur and contrast. Ultra adds translucency. Extreme also enables
+wobbly windows. These are visual effects presets, not GPU performance tiers.
+KWin stores settings in the user's `kwinrc`. If the running window manager
+does not reload immediately, sign out and back in.
+
 Run these commands inside the Plasma session.
 
 - `quantum-display status` shows KScreen's native report, including adaptive sync / VRR when reported. Missing VRR information leaves support unknown.

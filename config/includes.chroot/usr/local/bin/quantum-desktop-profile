@@ -1,6 +1,55 @@
 #!/usr/bin/python3
+"""Choose a KWin effects preset for the current Plasma user session."""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
-import json
-mem=int(next(x.split()[1] for x in Path('/proc/meminfo').read_text().splitlines() if x.startswith('MemTotal:')))
-gpu=any(Path('/dev/dri').glob('renderD*'))
-print(json.dumps({'desktop':'Quantum Modern 3D','session':'plasma','recommended_effects':'full' if mem>=4194304 and gpu else 'reduced','automatic_application':False}))
+
+EFFECTS = {
+    "blurEnabled": {"high": True, "ultra": True, "extreme": True},
+    "contrastEnabled": {"high": True, "ultra": True, "extreme": True},
+    "translucencyEnabled": {"high": False, "ultra": True, "extreme": True},
+    "wobblyWindowsEnabled": {"high": False, "ultra": False, "extreme": True},
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("profile", choices=("status", *EFFECTS["blurEnabled"]))
+    args = parser.parse_args()
+    if not shutil.which("kwriteconfig6"):
+        print("kwriteconfig6 is unavailable. Run this from a KDE Plasma session.", file=sys.stderr)
+        return 1
+    config = Path.home() / ".config" / "kwinrc"
+    if args.profile == "status":
+        if not config.exists():
+            print("Profile: system default")
+            return 0
+        for key in EFFECTS:
+            value = subprocess.run(
+                ["kwreadconfig6", "--file", "kwinrc", "--group", "Plugins",
+                 "--key", key, "--default", "system default"],
+                text=True, capture_output=True, check=False)
+            print(f"{key}: {value.stdout.strip() or 'system default'}")
+        return 0
+
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and not (Path("/run/user") / str(os.getuid()) / "bus").exists():
+        print("No active user session bus. Sign in to Plasma, then retry.", file=sys.stderr)
+        return 1
+    for key, profiles in EFFECTS.items():
+        result = subprocess.run(
+            ["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
+             "--key", key, "true" if profiles[args.profile] else "false"],
+            check=False)
+        if result.returncode:
+            return result.returncode
+    subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    print(f"Applied {args.profile.capitalize()} KWin effects profile.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
