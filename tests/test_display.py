@@ -69,3 +69,10 @@ class DisplayTest(unittest.TestCase):
                 "subprocess.check_output", side_effect=subprocess.TimeoutExpired("kscreen-doctor", 10)) as query, patch("sys.stderr"):
             self.assertEqual(tool["main"](), 1)
             query.assert_called_once_with(["kscreen-doctor", "-j"], timeout=10)
+
+    def test_overflowing_mode_dimensions_return_failure(self):
+        raw = b'{"outputs":[{"name":"DP-1","connected":true,"enabled":true,"modes":[{"id":1,"size":{"width":1e999,"height":1080},"refreshRate":60}]}]}'
+        with patch("sys.argv", ["quantum-display", "modes"]), patch(
+                "subprocess.check_output", return_value=raw), patch("sys.stderr") as stderr:
+            self.assertEqual(tool["main"](), 1)
+            self.assertIn("Invalid KScreen response", str(stderr.write.call_args_list))
