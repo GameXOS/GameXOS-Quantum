@@ -35,3 +35,25 @@ class SchedulerTest(unittest.TestCase):
             (root / "pressure/cpu").write_text("some total=invalid")
             self.assertEqual(report(root), {
                 "load": None, "cpu_pressure": None})
+
+    def test_invalid_numeric_counters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pressure").mkdir()
+            for value in ("nan", "inf", "-1"):
+                with self.subTest(load=value):
+                    (root / "loadavg").write_text(f"{value} 0 0 1/2")
+                    self.assertIsNone(report(root)["load"])
+            for line in ("some total=1", "some avg10=nan avg60=0 avg300=0 total=1",
+                         "some avg10=101 avg60=0 avg300=0 total=1", ""):
+                with self.subTest(pressure=line):
+                    (root / "pressure/cpu").write_text(line)
+                    self.assertIsNone(report(root)["cpu_pressure"])
+
+    def test_blank_pressure_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pressure").mkdir()
+            (root / "pressure/cpu").write_text(
+                "some avg10=0 avg60=0 avg300=0 total=1\n\n")
+            self.assertEqual(report(root)["cpu_pressure"]["some"]["total"], 1)
