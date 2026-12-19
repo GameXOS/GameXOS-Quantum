@@ -46,3 +46,24 @@ class GpuMonitorTest(unittest.TestCase):
             self.assertIn("hwmon1/temp1_input: -1000 mC", output)
             self.assertIn("label: edge", output)
             self.assertNotIn("hwmon2/temp1_input", output)
+
+    def test_invalid_utilization_and_vram(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            for busy in ("101", "-1", "unknown", "42.5", ""):
+                (device / "gpu_busy_percent").write_text(busy + "\n")
+                (device / "mem_info_vram_total").write_text("invalid\n")
+                (device / "mem_info_vram_used").write_text("-1\n")
+                output = self.monitor(tmp)
+                self.assertNotIn("gpu_busy_percent:", output)
+                self.assertNotIn("mem_info_vram_total:", output)
+                self.assertNotIn("mem_info_vram_used:", output)
+            for busy in ("0", "100"):
+                (device / "gpu_busy_percent").write_text(busy + "\n")
+                (device / "mem_info_vram_total").write_text("8589934592\n")
+                (device / "mem_info_vram_used").write_text("0\n")
+                output = self.monitor(tmp)
+                self.assertIn("gpu_busy_percent: " + busy, output)
+                self.assertIn("mem_info_vram_total: 8589934592", output)
+                self.assertIn("mem_info_vram_used: 0", output)
