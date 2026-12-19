@@ -1,0 +1,28 @@
+name: Publish tested Quantum preview
+on:
+  push:
+    branches: [development]
+    paths: ['.github/workflows/publish-tested-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50532179926 -R "$GITHUB_REPOSITORY" -n GameXOS-Quantum-ISO -D preview
+      - name: Verify and publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd preview
+          sha256sum -c GameXOS-Quantum.iso.sha256
+          split -b 1900M -d -a 2 GameXOS-Quantum.iso GameXOS-Quantum.iso.part-
+          sha256sum GameXOS-Quantum.iso.part-* > parts.sha256
+          gh release create quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --target 403f12886ad8521290471832d9da711bd2336e92 --prerelease --title "GameXOS Quantum Development Preview" --notes "Development preview from successful build 50532179926. Boot reported by project owner; independent QEMU verification pending. Download all ISO parts and concatenate in numeric order, then verify the original SHA256. Not a stable release." GameXOS-Quantum.iso.part-* parts.sha256 GameXOS-Quantum.iso.sha256 boot-report.txt
