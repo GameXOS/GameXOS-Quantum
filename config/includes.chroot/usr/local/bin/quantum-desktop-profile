@@ -22,11 +22,8 @@ def main():
     if not shutil.which("kwreadconfig6" if args.profile == "status" else "kwriteconfig6"):
         print("Required KDE configuration tool is unavailable.", file=sys.stderr)
         return 1
-    config = Path.home() / ".config" / "kwinrc"
     if args.profile == "status":
-        if not config.exists():
-            print("Profile: system default")
-            return 0
+        # Let KDE resolve user and system configuration layers, even without a user file.
         for key in EFFECTS:
             value = subprocess.run(
                 ["kwreadconfig6", "--file", "kwinrc", "--group", "Plugins",
