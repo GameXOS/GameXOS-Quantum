@@ -1,28 +1,32 @@
-name: Forward Quantum push announcements
+name: Quantum Telegram announcements
 on:
   push:
     branches: [development, main, quantum-updates, experimental]
 permissions: {}
 jobs:
-  forward:
+  notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
-      DISPATCH_TOKEN: ${{ secrets.QUANTUM_DISPATCH_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
     steps:
-      - name: Dispatch to GameXOneOS
+      - name: Send commit announcements
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.request, time
           event=json.load(open(os.environ['GITHUB_EVENT_PATH']))
           if event.get('deleted'): raise SystemExit(0)
-          token=os.environ['DISPATCH_TOKEN']
-          if not token: raise SystemExit('Missing QUANTUM_DISPATCH_TOKEN')
-          commits=[c['id'] for c in event.get('commits',[])]
-          if not commits: raise SystemExit(0)
-          for i in range(0,len(commits),20):
-              data=json.dumps({'event_type':'quantum-push','client_payload':{'branch':event['ref'].removeprefix('refs/heads/'),'commits':commits[i:i+20]}}).encode()
-              req=urllib.request.Request('https://api.github.com/repos/GameXOS/GameXOneOS/dispatches',data=data,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
-              with urllib.request.urlopen(req,timeout=20) as r:
-                  if r.status!=204: raise SystemExit('Dispatch failed')
+          token=os.environ['TELEGRAM_BOT_TOKEN']
+          if not token: raise SystemExit('Missing Telegram secret')
+          for commit in event.get('commits',[]):
+              message='GameXOS Quantum — Development Update\nBranch: '+event['ref'].removeprefix('refs/heads/')+'\nCommit: '+commit['message'].splitlines()[0][:250]+'\nTesting: not verified by this notification\n'+commit['url']
+              data=json.dumps({'chat_id':'@gamexoschat','text':message,'link_preview_options':{'is_disabled':True}}).encode()
+              try:
+                  req=urllib.request.Request('https://api.telegram.org/bot'+token+'/sendMessage',data=data,headers={'Content-Type':'application/json'})
+                  with urllib.request.urlopen(req,timeout=20) as r:
+                      if not json.load(r).get('ok'): raise RuntimeError()
+              except Exception as e:
+                  raise SystemExit('Telegram delivery failed: '+type(e).__name__) from None
+              print('Commit announced:',commit['id'])
+              time.sleep(3)
           PY
