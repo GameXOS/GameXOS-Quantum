@@ -19,8 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=("status", *EFFECTS["blurEnabled"]))
     args = parser.parse_args()
-    if not shutil.which("kwriteconfig6"):
-        print("kwriteconfig6 is unavailable. Run this from a KDE Plasma session.", file=sys.stderr)
+    if not shutil.which("kwreadconfig6" if args.profile == "status" else "kwriteconfig6"):
+        print("Required KDE configuration tool is unavailable.", file=sys.stderr)
         return 1
     config = Path.home() / ".config" / "kwinrc"
     if args.profile == "status":
@@ -32,11 +32,18 @@ def main():
                 ["kwreadconfig6", "--file", "kwinrc", "--group", "Plugins",
                  "--key", key, "--default", "system default"],
                 text=True, capture_output=True, check=False)
+            if value.returncode:
+                print(f"Cannot read {key}: {value.stderr.strip()}", file=sys.stderr)
+                return value.returncode
             print(f"{key}: {value.stdout.strip() or 'system default'}")
         return 0
 
     if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and not (Path("/run/user") / str(os.getuid()) / "bus").exists():
         print("No active user session bus. Sign in to Plasma, then retry.", file=sys.stderr)
+        return 1
+    qdbus = shutil.which("qdbus6") or shutil.which("qdbus-qt6")
+    if not qdbus:
+        print("KWin reload tool unavailable; no settings changed.", file=sys.stderr)
         return 1
     for key, profiles in EFFECTS.items():
         result = subprocess.run(
@@ -45,8 +52,11 @@ def main():
             check=False)
         if result.returncode:
             return result.returncode
-    subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    reload = subprocess.run([qdbus, "org.kde.KWin", "/KWin", "reconfigure"],
+                            text=True, capture_output=True, check=False)
+    if reload.returncode:
+        print("Settings saved, but KWin reload failed; profile activation not verified.", file=sys.stderr)
+        return reload.returncode
     print(f"Applied {args.profile.capitalize()} KWin effects profile.")
     return 0
 
