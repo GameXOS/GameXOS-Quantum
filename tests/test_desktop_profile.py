@@ -1,0 +1,51 @@
+import importlib.machinery
+import importlib.util
+import subprocess
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+BIN = Path(__file__).resolve().parents[1] / "config/includes.chroot/usr/local/bin/quantum-desktop-profile"
+loader = importlib.machinery.SourceFileLoader("desktop_profile", str(BIN))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+profile = importlib.util.module_from_spec(spec)
+loader.exec_module(profile)
+
+
+class DesktopProfileTest(unittest.TestCase):
+    def apply(self, name, reload_code=0, available=True):
+        def which(tool):
+            return "/usr/bin/" + tool if available or tool == "kwriteconfig6" else None
+
+        def run(command, **kwargs):
+            return subprocess.CompletedProcess(command, reload_code if command[-1] == "reconfigure" else 0, "", "")
+
+        with patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=which), patch.object(profile.subprocess, "run", side_effect=run) as calls:
+            result = profile.main()
+        return result, [call.args[0] for call in calls.call_args_list]
+
+    def test_presets_write_explicit_values_and_reload(self):
+        expected = {
+            "high": ["true", "true", "false", "false"],
+            "ultra": ["true", "true", "true", "false"],
+            "extreme": ["true", "true", "true", "true"],
+        }
+        for name, values in expected.items():
+            with self.subTest(name=name):
+                result, calls = self.apply(name)
+                self.assertEqual(result, 0)
+                self.assertEqual(calls[:-1], [
+                    ["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", key, value]
+                    for key, value in zip(("blurEnabled", "contrastEnabled", "translucencyEnabled", "wobblyWindowsEnabled"), values)
+                ])
+                self.assertEqual(calls[-1], ["/usr/bin/qdbus6", "org.kde.KWin", "/KWin", "reconfigure"])
+
+    def test_missing_reload_tool_does_not_write(self):
+        result, calls = self.apply("extreme", available=False)
+        self.assertEqual(result, 1)
+        self.assertEqual(calls, [])
+
+    def test_reload_failure_is_not_success(self):
+        result, calls = self.apply("ultra", reload_code=7)
+        self.assertEqual(result, 7)
+        self.assertEqual(len(calls), 5)
