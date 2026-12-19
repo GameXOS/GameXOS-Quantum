@@ -33,9 +33,21 @@ def modes(data):
     return "\n".join(lines + ["* current mode"]) if lines else "No connected displays reported."
 
 
+def vrr(data):
+    lines = []
+    for output in data["outputs"]:
+        if not output.get("connected"):
+            continue
+        policy = output.get("vrrPolicy")
+        labels = {0: "Never", 1: "Always", 2: "Automatic"}
+        label = labels.get(policy, str(policy)) if type(policy) in (int, str) else "not reported"
+        lines.append(f"{output['name']}: VRR policy {label}; hardware support not inferred")
+    return "\n".join(lines) if lines else "No connected displays reported."
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["status", "modes", "settings"], nargs="?", default="status")
+    parser.add_argument("action", choices=["status", "modes", "vrr", "settings"], nargs="?", default="status")
     action = parser.parse_args().action
     try:
         if action == "settings":
@@ -43,7 +55,8 @@ def main():
         if action == "status":
             return subprocess.call(["kscreen-doctor", "-o"])
         raw = subprocess.check_output(["kscreen-doctor", "-j"])
-        print(modes(json.loads(raw)))
+        data = json.loads(raw)
+        print(vrr(data) if action == "vrr" else modes(data))
     except OSError as exc:
         print(f"Plasma display tool unavailable: {exc}", file=sys.stderr)
         return 1
