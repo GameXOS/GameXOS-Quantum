@@ -31,3 +31,18 @@ class GpuMonitorTest(unittest.TestCase):
     def test_no_cards(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.monitor(tmp), "No DRM GPU device detected.\n")
+
+    def test_temperature_sensor_identity_and_invalid_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            for name, value in (("hwmon0", "42000"), ("hwmon1", "-1000"),
+                                ("hwmon2", "invalid")):
+                sensor = device / "hwmon" / name
+                sensor.mkdir(parents=True)
+                (sensor / "temp1_input").write_text(value + "\n")
+                (sensor / "temp1_label").write_text("edge\n")
+            output = self.monitor(tmp)
+            self.assertIn("hwmon0/temp1_input: 42000 mC", output)
+            self.assertIn("hwmon1/temp1_input: -1000 mC", output)
+            self.assertIn("label: edge", output)
+            self.assertNotIn("hwmon2/temp1_input", output)
