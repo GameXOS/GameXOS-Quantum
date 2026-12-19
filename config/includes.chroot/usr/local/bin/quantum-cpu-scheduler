@@ -21,7 +21,14 @@ def report(root=Path('/proc')):
             if not line.strip():
                 continue
             kind, *fields = line.split()
-            values = {k: int(v) if k == 'total' else float(v) for k,v in (field.split('=',1) for field in fields)}
+            if kind in pressure:
+                raise ValueError('duplicate PSI category')
+            values = {}
+            for field in fields:
+                k, v = field.split('=', 1)
+                if k in values:
+                    raise ValueError('duplicate PSI counter')
+                values[k] = int(v) if k == 'total' else float(v)
             if not {'avg10', 'avg60', 'avg300', 'total'} <= values.keys():
                 raise ValueError('incomplete PSI counters')
             if values['total'] < 0 or any(not 0 <= values[k] <= 100 for k in ('avg10', 'avg60', 'avg300')):
