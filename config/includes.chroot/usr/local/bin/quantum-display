@@ -80,11 +80,14 @@ def main():
             return subprocess.call(["kcmshell6", "kcm_kscreen"])
         if action == "status":
             return subprocess.call(["kscreen-doctor", "-o"])
-        raw = subprocess.check_output(["kscreen-doctor", "-j"])
+        raw = subprocess.check_output(["kscreen-doctor", "-j"], timeout=10)
         data = json.loads(raw)
         print({"vrr": vrr, "recommend": recommend, "modes": modes}[action](data))
     except OSError as exc:
         print(f"Plasma display tool unavailable: {exc}", file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired:
+        print("KScreen did not respond within 10 seconds.", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as exc:
         return exc.returncode
