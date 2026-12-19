@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+"""Read Plasma display modes without applying a new configuration."""
+import argparse
+import json
+import math
+import subprocess
+import sys
+
+
+def modes(data):
+    lines = []
+    for output in data["outputs"]:
+        if not output.get("connected"):
+            continue
+        name = output["name"]
+        enabled = output.get("enabled")
+        current = str(output.get("currentModeId")) if enabled else None
+        groups = {}
+        for mode in output.get("modes", []):
+            size = mode["size"]
+            key = (int(size["width"]), int(size["height"]))
+            hz = float(mode["refreshRate"])
+            if min(key) <= 0 or not math.isfinite(hz) or hz <= 0:
+                continue
+            rates = groups.setdefault(key, {})
+            rates[hz] = rates.get(hz, False) or str(mode["id"]) == current
+        lines.append(f"{name} ({'enabled' if enabled else 'disabled'})")
+        for (w, h), rates in sorted(groups.items(), reverse=True):
+            values = [f"{hz:g}{'*' if active else ''}" for hz, active in sorted(rates.items())]
+            lines.append(f"  {w}x{h}: {', '.join(values)} Hz")
+        if not groups:
+            lines.append("  No modes reported.")
+    return "\n".join(lines + ["* current mode"]) if lines else "No connected displays reported."
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["status", "modes", "settings"], nargs="?", default="status")
+    action = parser.parse_args().action
+    try:
+        if action == "settings":
+            return subprocess.call(["kcmshell6", "kcm_kscreen"])
+        if action == "status":
+            return subprocess.call(["kscreen-doctor", "-o"])
+        raw = subprocess.check_output(["kscreen-doctor", "-j"])
+        print(modes(json.loads(raw)))
+    except OSError as exc:
+        print(f"Plasma display tool unavailable: {exc}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as exc:
+        return exc.returncode
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        print(f"Invalid KScreen response: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

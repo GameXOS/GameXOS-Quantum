@@ -16,3 +16,5 @@ plymouth-themes
 wine
 python3
 vulkan-tools
+kscreen
+libkscreen-bin
