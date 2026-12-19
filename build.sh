@@ -4,5 +4,12 @@ lb config --distribution trixie --architectures amd64 --binary-images iso-hybrid
 lb build
 test -s live-image-amd64.hybrid.iso
 xorriso -indev live-image-amd64.hybrid.iso -report_el_torito plain | tee boot-report.txt
+# Require bootable El Torito entries for both supported firmware types.
+for platform in BIOS UEFI; do
+    if ! grep -Eq "^El Torito boot img[[:space:]]*:[[:space:]]*[0-9]+[[:space:]]+${platform}[[:space:]]+y[[:space:]]" boot-report.txt; then
+        echo "Missing bootable El Torito entry: $platform" >&2
+        exit 1
+    fi
+done
 mv live-image-amd64.hybrid.iso GameXOS-Quantum.iso
 sha256sum GameXOS-Quantum.iso > GameXOS-Quantum.iso.sha256
