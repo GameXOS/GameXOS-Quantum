@@ -16,7 +16,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download 50532179926 -R "$GITHUB_REPOSITORY" -n GameXOS-Quantum-ISO -D preview
-      - name: Verify and publish preview
+      - name: Verify and split preview
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
@@ -25,6 +25,23 @@ jobs:
           sha256sum -c GameXOS-Quantum.iso.sha256
           split -b 1900M -d -a 2 GameXOS-Quantum.iso GameXOS-Quantum.iso.part-
           sha256sum GameXOS-Quantum.iso.part-* > parts.sha256
+      - name: Preserve split ISO for manual upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-release-parts
+          path: |
+            preview/GameXOS-Quantum.iso.part-*
+            preview/parts.sha256
+            preview/GameXOS-Quantum.iso.sha256
+            preview/boot-report.txt
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd preview
           if ! gh release view quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create quantum-preview-50532179926 -R "$GITHUB_REPOSITORY" --target 403f12886ad8521290471832d9da711bd2336e92 --prerelease --title "GameXOS Quantum Development Preview" --notes "Development preview from successful build 50532179926. Boot reported by project owner; independent QEMU verification pending. Download all ISO parts and concatenate in numeric order, then verify the original SHA256. Not a stable release." GameXOS-Quantum.iso.part-* parts.sha256 GameXOS-Quantum.iso.sha256 boot-report.txt
           else
