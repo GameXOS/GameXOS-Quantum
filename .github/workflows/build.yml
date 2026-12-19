@@ -1,0 +1,29 @@
+name: Quantum ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+permissions:
+  contents: read
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in Debian
+        run: |
+          set -o pipefail
+          docker run --rm --privileged -v "$PWD:/work" -w /work debian:trixie bash -ec 'apt-get update; apt-get install -y live-build xorriso squashfs-tools ca-certificates; bash build.sh' 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameXOS-Quantum-ISO
+          path: |
+            GameXOS-Quantum.iso
+            GameXOS-Quantum.iso.sha256
+            boot-report.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Quantum-build-log
+          path: build.log

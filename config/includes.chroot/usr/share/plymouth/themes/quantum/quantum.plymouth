@@ -1,0 +1,7 @@
+[Plymouth Theme]
+Name=GameXOS Quantum
+Description=Quantum boot
+ModuleName=script
+[script]
+ImageDir=/usr/share/plymouth/themes/quantum
+ScriptFile=/usr/share/plymouth/themes/quantum/quantum.script

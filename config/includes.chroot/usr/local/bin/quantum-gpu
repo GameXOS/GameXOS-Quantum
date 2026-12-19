@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+quantum-hardware
+if command -v vulkaninfo >/dev/null; then vulkaninfo --summary; fi

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+case "${1:-status}" in
+ status) powerprofilesctl get; powerprofilesctl list;;
+ balanced|power-saver|performance) powerprofilesctl set "$1";;
+ *) echo 'Usage: quantum-cpu [status|balanced|power-saver|performance]' >&2; exit 2;;
+esac

@@ -1,0 +1,7 @@
+Window.SetBackgroundTopColor(0.02,0.04,0.12);
+Window.SetBackgroundBottomColor(0.08,0.16,0.30);
+logo=Image.Text("GameXOS Quantum",0.85,0.93,1);
+s=Sprite(logo);
+s.SetPosition(Window.GetWidth()/2-logo.GetWidth()/2,Window.GetHeight()/2-logo.GetHeight()/2,1);
+fun progress(duration, fraction) { s.SetOpacity(0.55+0.45*fraction); }
+Plymouth.SetBootProgressFunction(progress);
