@@ -1,4 +1,29 @@
 #!/bin/sh
 set -eu
-quantum-hardware
-if command -v vulkaninfo >/dev/null; then vulkaninfo --summary; fi
+case "${1:-status}" in
+ status)
+  quantum-hardware
+  if command -v vulkaninfo >/dev/null; then vulkaninfo --summary; fi
+  ;;
+ monitor)
+  found=0
+  for card in /sys/class/drm/card[0-9]*; do
+   case "${card##*/}" in *-*) continue;; esac
+   [ -d "$card/device" ] || continue
+   found=1
+   printf '%s\n' "${card##*/}"
+   for key in vendor device gpu_busy_percent mem_info_vram_total mem_info_vram_used; do
+    [ -r "$card/device/$key" ] || continue
+    value=$(cat "$card/device/$key" 2>/dev/null) || continue
+    printf '  %s: %s\n' "$key" "$value"
+   done
+   for sensor in "$card"/device/hwmon/hwmon*/temp[0-9]*_input; do
+    [ -r "$sensor" ] || continue
+    value=$(cat "$sensor" 2>/dev/null) || continue
+    printf '  %s: %s mC\n' "${sensor##*/}" "$value"
+   done
+  done
+  [ "$found" -eq 1 ] || printf '%s\n' 'No DRM GPU device detected.'
+  ;;
+ *) echo 'Usage: quantum-gpu [status|monitor]' >&2; exit 2;;
+esac
