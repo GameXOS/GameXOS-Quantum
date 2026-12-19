@@ -18,7 +18,7 @@ jobs:
           gh run download 50532179926 -R "$GITHUB_REPOSITORY" -n GameXOS-Quantum-ISO -D preview
       - name: Verify and publish preview
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           cd preview
