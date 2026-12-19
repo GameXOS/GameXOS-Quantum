@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "status": "unpublished",
+  "version": null,
+  "apt_repository": null,
+  "signing_key_fingerprint": null,
+  "rollback_verified": false
+}
