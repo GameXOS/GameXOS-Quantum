@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Report Wine and graphics prerequisites without launching Windows programs."""
+import json
+import platform
+import shutil
+import subprocess
+import sys
+
+def probe(args):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=10)
+        return {"ok": p.returncode == 0, "output": p.stdout.strip() if p.returncode == 0 else "", "exit": p.returncode}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"ok": False, "output": "", "exit": None}
+
+def report():
+    wine = probe(["wine", "--version"])
+    arch = probe(["dpkg", "--print-foreign-architectures"])
+    return {"architecture": platform.machine(), "wine": wine,
+            "i386_enabled": "i386" in arch["output"].split() if arch["ok"] else None,
+            "wine64_package": probe(["dpkg-query", "-W", "-f=${db:Status-Status}", "wine64"])["output"] == "installed",
+            "wine32_package": probe(["dpkg-query", "-W", "-f=${db:Status-Status}", "wine32:i386"])["output"] == "installed",
+            "vulkan_tool_available": shutil.which("vulkaninfo") is not None,
+            "windows_application_tested": False}
+
+if __name__ == "__main__":
+    if len(sys.argv) != 1:
+        print("Usage: quantum-wine", file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(report(), indent=2))
