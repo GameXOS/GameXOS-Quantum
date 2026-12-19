@@ -14,6 +14,40 @@ jobs:
         run: |
           set -o pipefail
           docker run --rm --privileged -v "$PWD:/work" -w /work debian:trixie bash -ec 'apt-get update; apt-get install -y live-build xorriso squashfs-tools ca-certificates; bash build.sh' 2>&1 | tee build.log
+      - name: Verify ISO checksum
+        run: sha256sum -c GameXOS-Quantum.iso.sha256
+      - name: QEMU live kernel smoke test
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 xorriso
+          mkdir -p qemu-boot
+          xorriso -osirrox on -indev GameXOS-Quantum.iso -extract /live qemu-boot/live
+          kernel=$(find qemu-boot/live -maxdepth 1 -type f -name 'vmlinuz*' | sort | head -n 1)
+          initrd=$(find qemu-boot/live -maxdepth 1 -type f -name 'initrd*' | sort | head -n 1)
+          test -s "$kernel"
+          test -s "$initrd"
+          touch qemu-serial.log
+          timeout 600 qemu-system-x86_64 -machine accel=tcg -cpu qemu64 -m 4096 -smp 2 -display none -monitor none -serial file:qemu-serial.log -no-reboot -cdrom GameXOS-Quantum.iso -kernel "$kernel" -initrd "$initrd" -append 'boot=live components console=ttyS0 systemd.unit=multi-user.target' &
+          vm=$!
+          trap 'kill "$vm" 2>/dev/null || true; wait "$vm" 2>/dev/null || true' EXIT
+          for ((i=0; i<300; i++)); do
+            if grep -Eq 'Reached target .*Multi-User System|login:' qemu-serial.log; then
+              exit 0
+            fi
+            kill -0 "$vm" 2>/dev/null || break
+            sleep 2
+          done
+          tail -n 100 qemu-serial.log
+          echo 'Live kernel did not reach multi-user target' >&2
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Quantum-QEMU-log
+          path: qemu-serial.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: GameXOS-Quantum-ISO
