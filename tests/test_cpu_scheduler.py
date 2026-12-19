@@ -57,3 +57,16 @@ class SchedulerTest(unittest.TestCase):
             (root / "pressure/cpu").write_text(
                 "some avg10=0 avg60=0 avg300=0 total=1\n\n")
             self.assertEqual(report(root)["cpu_pressure"]["some"]["total"], 1)
+
+    def test_duplicate_pressure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pressure").mkdir()
+            path = root / "pressure/cpu"
+            line = "some avg10=0 avg60=0 avg300=0 total=1"
+            for invalid in (line + " total=2", line + "\n" + line):
+                with self.subTest(invalid=invalid):
+                    path.write_text(invalid)
+                    self.assertIsNone(report(root)["cpu_pressure"])
+            path.write_text(line + "\n" + line.replace("some", "full"))
+            self.assertEqual(set(report(root)["cpu_pressure"]), {"some", "full"})
