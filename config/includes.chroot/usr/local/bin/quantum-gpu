@@ -27,7 +27,14 @@ case "${1:-status}" in
    for sensor in "$card"/device/hwmon/hwmon*/temp[0-9]*_input; do
     [ -r "$sensor" ] || continue
     value=$(cat "$sensor" 2>/dev/null) || continue
-    printf '  %s: %s mC\n' "${sensor##*/}" "$value"
+    case "$value" in -*) digits=${value#-};; *) digits=$value;; esac
+    case "$digits" in ''|*[!0-9]*) continue;; esac
+    printf '  %s/%s: %s mC\n' "$(basename "$(dirname "$sensor")")" "${sensor##*/}" "$value"
+    label_file=${sensor%_input}_label
+    if [ -r "$label_file" ]; then
+     label=$(cat "$label_file" 2>/dev/null) || label=
+     [ -z "$label" ] || printf '    label: %s\n' "$label"
+    fi
    done
   done
   [ "$found" -eq 1 ] || printf '%s\n' 'No DRM GPU device detected.'
