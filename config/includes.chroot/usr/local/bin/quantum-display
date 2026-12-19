@@ -45,9 +45,35 @@ def vrr(data):
     return "\n".join(lines) if lines else "No connected displays reported."
 
 
+
+def recommend(data):
+    """Recommend only advertised modes at the current resolution."""
+    lines = []
+    for output in data["outputs"]:
+        if not output.get("connected") or not output.get("enabled"):
+            continue
+        name = output["name"]
+        available = output.get("modes", [])
+        current = next((m for m in available if str(m["id"]) == str(output.get("currentModeId"))), None)
+        if current is None:
+            lines.append(f"{name}: current mode unknown; no recommendation")
+            continue
+        size = current["size"]
+        rates = []
+        for mode in available:
+            if mode["size"] != size:
+                continue
+            hz = float(mode["refreshRate"])
+            if math.isfinite(hz) and hz > 0:
+                rates.append(hz)
+        if rates:
+            lines.append(f"{name}: {size['width']}x{size['height']} up to {max(rates):g} Hz (advertised; not applied)")
+    return "\n".join(lines) if lines else "No eligible active displays."
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["status", "modes", "vrr", "settings"], nargs="?", default="status")
+    parser.add_argument("action", choices=["status", "modes", "vrr", "recommend", "settings"], nargs="?", default="status")
     action = parser.parse_args().action
     try:
         if action == "settings":
@@ -56,7 +82,7 @@ def main():
             return subprocess.call(["kscreen-doctor", "-o"])
         raw = subprocess.check_output(["kscreen-doctor", "-j"])
         data = json.loads(raw)
-        print(vrr(data) if action == "vrr" else modes(data))
+        print({"vrr": vrr, "recommend": recommend, "modes": modes}[action](data))
     except OSError as exc:
         print(f"Plasma display tool unavailable: {exc}", file=sys.stderr)
         return 1
