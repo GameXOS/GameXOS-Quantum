@@ -22,7 +22,7 @@ class DisplayTest(unittest.TestCase):
     def test_status(self):
         with patch("sys.argv", ["quantum-display"]), patch("subprocess.call", return_value=0) as call:
             self.assertEqual(tool["main"](), 0)
-            call.assert_called_once_with(["kscreen-doctor", "-o"])
+            call.assert_called_once_with(["kscreen-doctor", "-o"], timeout=10)
 
     def test_settings(self):
         with patch("sys.argv", ["quantum-display", "settings"]), patch("subprocess.call", return_value=1) as call:
@@ -76,3 +76,9 @@ class DisplayTest(unittest.TestCase):
                 "subprocess.check_output", return_value=raw), patch("sys.stderr") as stderr:
             self.assertEqual(tool["main"](), 1)
             self.assertIn("Invalid KScreen response", str(stderr.write.call_args_list))
+
+    def test_status_timeout(self):
+        with patch("sys.argv", ["quantum-display", "status"]), patch(
+                "subprocess.call", side_effect=subprocess.TimeoutExpired("kscreen-doctor", 10)) as call, patch("sys.stderr"):
+            self.assertEqual(tool["main"](), 1)
+            call.assert_called_once_with(["kscreen-doctor", "-o"], timeout=10)
