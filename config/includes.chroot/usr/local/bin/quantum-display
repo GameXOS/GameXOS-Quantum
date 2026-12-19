@@ -91,7 +91,7 @@ def main():
         return 1
     except subprocess.CalledProcessError as exc:
         return exc.returncode
-    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
         print(f"Invalid KScreen response: {exc}", file=sys.stderr)
         return 1
     return 0
