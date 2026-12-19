@@ -18,6 +18,7 @@ class DesktopProfileTest(unittest.TestCase):
             return "/usr/bin/" + tool if available or tool == "kwriteconfig6" else None
 
         def run(command, **kwargs):
+            self.assertEqual(kwargs.get("timeout"), 10)
             return subprocess.CompletedProcess(command, reload_code if command[-1] == "reconfigure" else 0, "", "")
 
         with patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=which), patch.object(profile.subprocess, "run", side_effect=run) as calls:
