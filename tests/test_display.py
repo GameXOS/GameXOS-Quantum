@@ -1,4 +1,5 @@
 import runpy
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -62,3 +63,9 @@ class DisplayTest(unittest.TestCase):
         with patch("sys.argv", ["quantum-display", "vrr"]), patch(
                 "subprocess.check_output", return_value=b"invalid"), patch("sys.stderr"):
             self.assertEqual(tool["main"](), 1)
+
+    def test_query_timeout(self):
+        with patch("sys.argv", ["quantum-display", "recommend"]), patch(
+                "subprocess.check_output", side_effect=subprocess.TimeoutExpired("kscreen-doctor", 10)) as query, patch("sys.stderr"):
+            self.assertEqual(tool["main"](), 1)
+            query.assert_called_once_with(["kscreen-doctor", "-j"], timeout=10)
