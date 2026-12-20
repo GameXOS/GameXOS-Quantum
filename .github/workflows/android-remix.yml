@@ -21,7 +21,7 @@ jobs:
       ISO_SHA: b0f42cd2e3c2f01b300357b20da6a9320853e72e1d409f9e3abe7ee63d2f5041
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y xorriso squashfs-tools e2fsprogs qemu-system-x86
+      - run: sudo apt-get update && sudo apt-get install -y xorriso squashfs-tools e2fsprogs erofs-utils qemu-system-x86
       - name: Download verified upstream ISO
         run: |
           curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$ISO_URL" -o bliss.iso
