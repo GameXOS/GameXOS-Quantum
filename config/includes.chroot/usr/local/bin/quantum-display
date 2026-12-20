@@ -51,8 +51,12 @@ def modes(data):
         enabled = output.get("enabled") is True
         current_id = output.get("currentModeId")
         current = mode_id(current_id) if enabled else None
+        available = reported_modes(output)
+        ambiguous = current is not None and sum(mode_id(m.get("id")) == current for m in available) > 1
+        if ambiguous:
+            current = None
         groups = {}
-        for mode in reported_modes(output):
+        for mode in available:
             key = resolution(mode.get("size"))
             hz = refresh_rate(mode.get("refreshRate"))
             if key is None or hz is None:
@@ -63,6 +67,8 @@ def modes(data):
         for (w, h), rates in sorted(groups.items(), reverse=True):
             values = [f"{hz:g}{'*' if active else ''}" for hz, active in sorted(rates.items())]
             lines.append(f"  {w}x{h}: {', '.join(values)} Hz")
+        if ambiguous:
+            lines.append("  Ambiguous current mode; active rate not marked.")
         if not groups:
             lines.append("  No modes reported.")
     return "\n".join(lines + ["* current mode"]) if lines else "No connected displays reported."
