@@ -142,3 +142,18 @@ class DisplayTest(unittest.TestCase):
         self.assertIn("DP-1: VRR policy unknown (99)", result)
         self.assertIn("DP-2: VRR policy not reported", result)
         self.assertNotIn("VRR policy Always", result)
+
+    def test_malformed_mode_ids_are_not_active_or_recommended(self):
+        size = dict(width=1920, height=1080)
+        for invalid in ("", " ", True, [], {}, 1.5):
+            with self.subTest(invalid=invalid):
+                screen = dict(name="DP-1", connected=True, enabled=True,
+                              currentModeId=invalid,
+                              modes=[dict(id=invalid, size=size, refreshRate=144),
+                                     dict(id=1, size=size, refreshRate=60)])
+                data = dict(outputs=[screen])
+                self.assertNotIn("* Hz", tool["modes"](data))
+                self.assertIn("current mode unknown", tool["recommend"](data))
+                screen["currentModeId"] = "1"
+                self.assertIn("60*, 144 Hz", tool["modes"](data))
+                self.assertIn("up to 60 Hz", tool["recommend"](data))
