@@ -149,6 +149,7 @@ class DesktopProfileTest(unittest.TestCase):
                 with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", side_effect=results), redirect_stdout(stdout):
                     self.assertEqual(profile.main(), 0)
                 self.assertIn(f"Configured preset: {expected}", stdout.getvalue())
+                self.assertIn("Runtime effect activation and GPU performance have not been verified.", stdout.getvalue())
 
     def test_failed_status_never_identifies_preset(self):
         from contextlib import redirect_stdout, redirect_stderr
