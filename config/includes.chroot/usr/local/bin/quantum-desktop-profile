@@ -44,7 +44,9 @@ def main():
                 print(f"Cannot read {key}: {exc}; status incomplete.", file=sys.stderr)
                 return 1
             if value.returncode:
-                print(f"Cannot read {key}: {value.stderr.strip()}; status incomplete.", file=sys.stderr)
+                detail = value.stderr.strip() or "no diagnostic output"
+                print(f"Cannot read {key} (exit {value.returncode}): {detail}; status incomplete.",
+                      file=sys.stderr)
                 return value.returncode
             observed[key] = value.stdout.strip() or "system default"
             print(f"{key}: {observed[key]}")
