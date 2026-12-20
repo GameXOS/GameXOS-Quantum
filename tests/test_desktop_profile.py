@@ -325,3 +325,20 @@ class DesktopProfileTest(unittest.TestCase):
                     self.assertIn("status incomplete", stderr.getvalue())
                     self.assertNotIn("Configured preset:", stdout.getvalue())
                     self.assertTrue(all(call.args[0][0] == "kwreadconfig6" for call in calls.call_args_list))
+
+
+    def test_readback_failure_without_diagnostic(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        for name in ("high", "ultra", "extreme"):
+            with self.subTest(name=name):
+                stderr = StringIO()
+                results = [subprocess.CompletedProcess([], 0)] * 5 + [
+                    subprocess.CompletedProcess([], 7, "", "  ")
+                ]
+                with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
+                    self.assertEqual(profile.main(), 7)
+                self.assertIn("read failed (exit 7): no diagnostic output", stderr.getvalue())
+                self.assertEqual(calls.call_count, 6)
+                self.assertNotIn("reconfigure", [call.args[0][-1] for call in calls.call_args_list])
