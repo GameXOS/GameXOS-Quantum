@@ -45,10 +45,10 @@ def reported_outputs(data):
 def modes(data):
     lines = []
     for output in reported_outputs(data):
-        if not output.get("connected"):
+        if output.get("connected") is not True:
             continue
         name = output["name"]
-        enabled = output.get("enabled")
+        enabled = output.get("enabled") is True
         current_id = output.get("currentModeId")
         current = mode_id(current_id) if enabled else None
         groups = {}
@@ -71,7 +71,7 @@ def modes(data):
 def vrr(data):
     lines = []
     for output in reported_outputs(data):
-        if not output.get("connected"):
+        if output.get("connected") is not True:
             continue
         policy = output.get("vrrPolicy")
         labels = {0: "Never", 1: "Always", 2: "Automatic"}
@@ -95,7 +95,7 @@ def recommend(data):
     """Recommend only advertised modes at the current resolution."""
     lines = []
     for output in reported_outputs(data):
-        if not output.get("connected") or not output.get("enabled"):
+        if output.get("connected") is not True or output.get("enabled") is not True:
             continue
         name = output["name"]
         available = reported_modes(output)
