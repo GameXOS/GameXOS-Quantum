@@ -204,3 +204,27 @@ class GpuMonitorTest(unittest.TestCase):
                     path.write_text(value + "\n")
                     self.assertNotIn(key + ":", self.monitor(tmp))
                 path.unlink()
+
+    def test_bus_and_pci_address(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            card = root / "card0"
+            card.mkdir()
+            device = root / "0000:03:00.1"
+            device.mkdir()
+            (card / "device").symlink_to(device)
+            (device / "subsystem").symlink_to("/sys/bus/pci")
+            output = self.monitor(root)
+            self.assertIn("bus: pci\n", output)
+            self.assertIn("pci_address: 0000:03:00.1\n", output)
+            (card / "device").unlink()
+            platform = root / "gpu-platform"
+            platform.mkdir()
+            (card / "device").symlink_to(platform)
+            (platform / "subsystem").symlink_to("/sys/bus/platform")
+            output = self.monitor(root)
+            self.assertIn("bus: platform\n", output)
+            self.assertNotIn("pci_address:", output)
+            (platform / "subsystem").unlink()
+            (platform / "subsystem").symlink_to("/sys/bus/invalid")
+            self.assertNotIn("bus:", self.monitor(root))
