@@ -35,7 +35,8 @@ class DesktopProfileTest(unittest.TestCase):
             with self.subTest(name=name):
                 result, calls = self.apply(name)
                 self.assertEqual(result, 0)
-                self.assertEqual(calls[:-1], [
+                self.assertEqual(calls[0][-1], "org.freedesktop.DBus.Peer.Ping")
+                self.assertEqual(calls[1:-1], [
                     ["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", key, value]
                     for key, value in zip(("blurEnabled", "contrastEnabled", "translucencyEnabled", "wobblyWindowsEnabled"), values)
                 ])
@@ -49,7 +50,7 @@ class DesktopProfileTest(unittest.TestCase):
     def test_reload_failure_is_not_success(self):
         result, calls = self.apply("ultra", reload_code=7)
         self.assertEqual(result, 7)
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 6)
 
 
     def test_status_reads_effective_kde_settings_without_user_file(self):
@@ -73,11 +74,11 @@ class DesktopProfileTest(unittest.TestCase):
         from io import StringIO
 
         stderr = StringIO()
-        results = [subprocess.CompletedProcess([], 0),
+        results = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0),
                    subprocess.CompletedProcess([], 9)]
         with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
             self.assertEqual(profile.main(), 9)
-        self.assertEqual(calls.call_count, 2)
+        self.assertEqual(calls.call_count, 3)
         self.assertIn("contrastEnabled", stderr.getvalue())
         self.assertIn("partially saved", stderr.getvalue())
         self.assertIn("reload skipped", stderr.getvalue())
@@ -89,10 +90,10 @@ class DesktopProfileTest(unittest.TestCase):
         for error in (subprocess.TimeoutExpired("kwriteconfig6", 10), OSError("write failed")):
             with self.subTest(error=error):
                 stderr = StringIO()
-                results = [subprocess.CompletedProcess([], 0), error]
+                results = [subprocess.CompletedProcess([], 0), subprocess.CompletedProcess([], 0), error]
                 with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
                     self.assertEqual(profile.main(), 1)
-                self.assertEqual(calls.call_count, 2)
+                self.assertEqual(calls.call_count, 3)
                 self.assertIn("contrastEnabled", stderr.getvalue())
                 self.assertIn("partially saved", stderr.getvalue())
                 self.assertIn("reload skipped", stderr.getvalue())
@@ -104,10 +105,10 @@ class DesktopProfileTest(unittest.TestCase):
         for error in (subprocess.TimeoutExpired("qdbus6", 10), OSError("bus unavailable")):
             with self.subTest(error=error):
                 stderr = StringIO()
-                results = [subprocess.CompletedProcess([], 0) for _ in profile.EFFECTS] + [error]
+                results = [subprocess.CompletedProcess([], 0) for _ in range(len(profile.EFFECTS) + 1)] + [error]
                 with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
                     self.assertEqual(profile.main(), 1)
-                self.assertEqual(calls.call_count, len(profile.EFFECTS) + 1)
+                self.assertEqual(calls.call_count, len(profile.EFFECTS) + 2)
                 self.assertEqual(calls.call_args.args[0][-1], "reconfigure")
                 self.assertIn("Settings saved", stderr.getvalue())
                 self.assertIn("profile activation not verified", stderr.getvalue())
@@ -157,3 +158,12 @@ class DesktopProfileTest(unittest.TestCase):
             self.assertEqual(profile.main(), 7)
         self.assertNotIn("Configured preset:", stdout.getvalue())
         self.assertIn("status incomplete", stderr.getvalue())
+
+    def test_unreachable_kwin_never_writes(self):
+        for failure in (subprocess.CompletedProcess([], 7), OSError("bus unavailable"),
+                        subprocess.TimeoutExpired("qdbus6", 10)):
+            with self.subTest(failure=failure):
+                with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=[failure]) as calls:
+                    self.assertNotEqual(profile.main(), 0)
+                self.assertEqual(calls.call_count, 1)
+                self.assertEqual(calls.call_args.args[0][-1], "org.freedesktop.DBus.Peer.Ping")

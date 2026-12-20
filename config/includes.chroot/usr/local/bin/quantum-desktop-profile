@@ -59,6 +59,17 @@ def main():
     if not qdbus:
         print("KWin reload tool unavailable; no settings changed.", file=sys.stderr)
         return 1
+    # Verify the compositor is reachable before changing persistent settings.
+    try:
+        probe = subprocess.run([qdbus, "org.kde.KWin", "/KWin",
+                                "org.freedesktop.DBus.Peer.Ping"],
+                               text=True, capture_output=True, check=False, timeout=10)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        print(f"KWin connection check failed: {exc}; no settings changed.", file=sys.stderr)
+        return 1
+    if probe.returncode:
+        print("KWin is unreachable; no settings changed.", file=sys.stderr)
+        return probe.returncode
     for key, profiles in EFFECTS.items():
         try:
             result = subprocess.run(
