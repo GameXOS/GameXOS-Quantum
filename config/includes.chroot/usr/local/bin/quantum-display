@@ -68,6 +68,8 @@ def recommend(data):
                 rates.append(hz)
         if rates:
             lines.append(f"{name}: {size['width']}x{size['height']} up to {max(rates):g} Hz (advertised; not applied)")
+        else:
+            lines.append(f"{name}: no valid advertised refresh rates at current resolution")
     return "\n".join(lines) if lines else "No eligible active displays."
 
 

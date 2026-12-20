@@ -82,3 +82,11 @@ class DisplayTest(unittest.TestCase):
                 "subprocess.call", side_effect=subprocess.TimeoutExpired("kscreen-doctor", 10)) as call, patch("sys.stderr"):
             self.assertEqual(tool["main"](), 1)
             call.assert_called_once_with(["kscreen-doctor", "-o"], timeout=10)
+
+    def test_recommend_reports_each_active_display_without_valid_rates(self):
+        screens = [dict(name=name, connected=True, enabled=True, currentModeId="1",
+                        modes=[dict(id=1, size=dict(width=1920, height=1080), refreshRate=hz)])
+                   for name, hz in [("DP-1", 0), ("DP-2", 144)]]
+        result = tool["recommend"](dict(outputs=screens))
+        self.assertIn("DP-1: no valid advertised refresh rates", result)
+        self.assertIn("DP-2: 1920x1080 up to 144 Hz", result)
