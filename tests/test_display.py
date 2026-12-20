@@ -279,3 +279,14 @@ class DisplayTest(unittest.TestCase):
         self.assertNotIn("60*", result)
         self.assertNotIn("144*", result)
         self.assertIn("120* Hz", result)
+
+    def test_recommend_excludes_ambiguous_candidate_modes(self):
+        size = dict(width=1920, height=1080)
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(id=1, size=size, refreshRate=60),
+                             dict(id=2, size=size, refreshRate=144),
+                             dict(id="2", size=dict(width=1280, height=720), refreshRate=240),
+                             dict(id=3, size=size, refreshRate=120)])
+        result = tool["recommend"](dict(outputs=[screen]))
+        self.assertIn("up to 120 Hz", result)
+        self.assertNotIn("144 Hz", result)

@@ -120,8 +120,9 @@ def recommend(data):
             lines.append(f"{name}: invalid current resolution; no recommendation")
             continue
         rates = []
-        for mode in available:
-            if mode_id(mode.get("id")) is None or resolution(mode.get("size")) != size:
+        ids = [mode_id(mode.get("id")) for mode in available]
+        for mode, identifier in zip(available, ids):
+            if identifier is None or ids.count(identifier) != 1 or resolution(mode.get("size")) != size:
                 continue
             hz = refresh_rate(mode.get("refreshRate"))
             if hz is not None:
