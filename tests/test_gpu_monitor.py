@@ -135,3 +135,19 @@ class GpuMonitorTest(unittest.TestCase):
                     path.write_text(value + "\n")
                     self.assertNotIn(key + ":", self.monitor(tmp))
                 path.unlink()
+
+    def test_pcie_link_width(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            for key in ("current_link_width", "max_link_width"):
+                path = device / key
+                self.assertNotIn(key + ":", self.monitor(tmp))
+                for value in ("1", "2", "4", "8", "12", "16", "32"):
+                    path.write_text(value + "\n")
+                    self.assertIn(key + ": " + value + "\n", self.monitor(tmp))
+                    self.assertEqual(path.read_text(), value + "\n")
+                for value in ("", "0", "-1", "3", "64", "unknown", "1\n2"):
+                    path.write_text(value + "\n")
+                    self.assertNotIn(key + ":", self.monitor(tmp))
+                path.unlink()
