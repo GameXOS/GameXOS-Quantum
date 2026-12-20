@@ -48,6 +48,15 @@ case "${1:-status}" in
      auto|on) printf '  runtime_pm_control: %s\n' "$policy";;
     esac
    fi
+   # Report the configured autosuspend delay (milliseconds, -1 disables it).
+   if [ -r "$card/device/power/autosuspend_delay_ms" ]; then
+    delay=$(cat "$card/device/power/autosuspend_delay_ms" 2>/dev/null) || delay=
+    case "$delay" in
+     -1) printf '  autosuspend_delay_ms: %s ms\n' "$delay";;
+     ''|*[!0-9]*) ;;
+     *) printf '  autosuspend_delay_ms: %s ms\n' "$delay";;
+    esac
+   fi
    # Read runtime PM state without changing power policy.
    if [ -r "$card/device/power/runtime_status" ]; then
     state=$(cat "$card/device/power/runtime_status" 2>/dev/null) || state=
