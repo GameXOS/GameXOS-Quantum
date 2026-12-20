@@ -67,7 +67,7 @@ def recommend(data):
             continue
         rates = []
         for mode in available:
-            if mode["size"] != size:
+            if mode.get("id") is None or mode["size"] != size:
                 continue
             hz = float(mode["refreshRate"])
             if math.isfinite(hz) and hz > 0:
