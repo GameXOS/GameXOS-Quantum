@@ -10,7 +10,7 @@ def report(root=Path('/proc')):
         fields = (root/'loadavg').read_text().split()
         running, total = map(int, fields[3].split('/'))
         averages = [float(value) for value in fields[:3]]
-        if not all(math.isfinite(value) and value >= 0 for value in averages) or not 0 <= running <= total:
+        if not all(math.isfinite(value) and value >= 0 for value in averages) or not 0 <= running <= total or total == 0:
             raise ValueError('invalid load counters')
         result['load'] = {'1m': averages[0], '5m': averages[1], '15m': averages[2], 'runnable': running, 'tasks': total}
     except (OSError, ValueError, IndexError):
