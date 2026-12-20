@@ -121,3 +121,16 @@ class SchedulerTest(unittest.TestCase):
                     self.assertIsNone(report(root)["load"])
             path.write_text("0 0 0 1/20 123")
             self.assertEqual(report(root)["load"]["tasks"], 20)
+
+    def test_pressure_total_ascii_format(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pressure").mkdir()
+            path = root / "pressure/cpu"
+            for total in ("+1", "1_0", "١", "２", "-0", "1.0"):
+                with self.subTest(total=total):
+                    path.write_text(f"some avg10=0 avg60=0 avg300=0 total={total}")
+                    self.assertIsNone(report(root)["cpu_pressure"])
+            for total in ("0", "18446744073709551615"):
+                path.write_text(f"some avg10=0 avg60=0 avg300=0 total={total}")
+                self.assertEqual(report(root)["cpu_pressure"]["some"]["total"], int(total))
