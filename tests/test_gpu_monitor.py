@@ -100,3 +100,19 @@ class GpuMonitorTest(unittest.TestCase):
                 output = self.monitor(tmp)
                 self.assertNotIn("vendor:", output)
                 self.assertNotIn("device:", output)
+
+    def test_pci_subsystem_and_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            self.assertNotIn("revision:", self.monitor(tmp))
+            for key, value in (("subsystem_vendor", "0x1028"),
+                               ("subsystem_device", "0xABcd"),
+                               ("revision", "0x0A")):
+                path = device / key
+                path.write_text(value + "\n")
+                self.assertIn(key + ": " + value, self.monitor(tmp))
+                for invalid in ("", "unknown", "0xG1", "0x12345", "0x12\n0x34"):
+                    path.write_text(invalid + "\n")
+                    self.assertNotIn(key + ":", self.monitor(tmp))
+                path.unlink()
