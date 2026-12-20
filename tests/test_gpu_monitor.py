@@ -369,3 +369,20 @@ class GpuMonitorTest(unittest.TestCase):
             for name in tuple(values)[2:]:
                 self.assertNotIn(name, output)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
+
+    def test_temperature_labels_are_single_printable_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sensor = Path(tmp) / "card0/device/hwmon/hwmon0"
+            sensor.mkdir(parents=True)
+            (sensor / "temp1_input").write_text("42000\n")
+            label = sensor / "temp1_label"
+            for value in ("GPU edge", "Junction (GPU)"):
+                label.write_text(value + "\n")
+                self.assertIn("label: " + value + "\n", self.monitor(tmp))
+            for value in ("", "edge\n  driver: fake", "edge\tbad", "edge\x1b[31m"):
+                label.write_text(value + "\n")
+                before = label.read_bytes()
+                output = self.monitor(tmp)
+                self.assertIn("temp1_input: 42000 mC\n", output)
+                self.assertNotIn("label:", output)
+                self.assertEqual(label.read_bytes(), before)
