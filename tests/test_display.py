@@ -183,3 +183,19 @@ class DisplayTest(unittest.TestCase):
                 data = dict(outputs=[screen])
                 self.assertIn("60*, 144 Hz", tool["modes"](data))
                 self.assertIn("up to 144 Hz", tool["recommend"](data))
+
+    def test_recommend_validates_pixel_dimensions_and_ignores_metadata(self):
+        size = dict(width=1920, height=1080)
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(id=1, size=size, refreshRate=60),
+                             dict(id=2, size=dict(size, extra=True), refreshRate=144),
+                             dict(id=3, size=dict(width=1920.0, height=1080), refreshRate=240),
+                             dict(id=4, size=None, refreshRate=360),
+                             dict(id=5, refreshRate=480)])
+        data = dict(outputs=[screen])
+        self.assertIn("1920x1080 up to 144 Hz", tool["recommend"](data))
+        for invalid in (None, {}, dict(width=True, height=1080),
+                        dict(width=1920.5, height=1080), dict(width="1920", height=1080)):
+            with self.subTest(invalid=invalid):
+                screen["modes"][0]["size"] = invalid
+                self.assertIn("invalid current resolution", tool["recommend"](data))
