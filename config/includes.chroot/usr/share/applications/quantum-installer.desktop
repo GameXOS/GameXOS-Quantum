@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install QuantumXOS
+Comment=Open the QuantumXOS installation welcome screen
+Exec=/usr/bin/python3 /usr/local/lib/quantum-installer.py
+Icon=system-software-install
+Terminal=false
+Categories=System;
