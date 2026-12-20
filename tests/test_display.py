@@ -207,3 +207,17 @@ class DisplayTest(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 screen["modes"][0]["size"] = invalid
                 self.assertIn("invalid current resolution", tool["recommend"](data))
+
+    def test_malformed_mode_entries_do_not_abort_queries(self):
+        size = dict(width=1920, height=1080)
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1")
+        for invalid in (None, 7, "invalid", {}, [None]):
+            with self.subTest(invalid=invalid):
+                screen["modes"] = [invalid, dict(id=1, size=size, refreshRate=60),
+                                   dict(id=2, size=size, refreshRate=144)]
+                data = dict(outputs=[screen])
+                self.assertIn("60*, 144 Hz", tool["modes"](data))
+                self.assertIn("up to 144 Hz", tool["recommend"](data))
+                screen["modes"] = invalid
+                self.assertIn("No modes reported", tool["modes"](data))
+                self.assertIn("current mode unknown", tool["recommend"](data))
