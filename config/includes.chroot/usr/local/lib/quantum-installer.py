@@ -14,7 +14,12 @@ def live_session():
 def disks():
     result = subprocess.run(["lsblk", "-J", "-d", "-o", "NAME,SIZE,MODEL,TRAN,TYPE,RO"],
                             capture_output=True, text=True, check=True, timeout=10)
-    return [d for d in json.loads(result.stdout)["blockdevices"] if d.get("type") == "disk"]
+    payload = json.loads(result.stdout)
+    if not isinstance(payload, dict) or not isinstance(payload.get("blockdevices"), list):
+        raise ValueError("Invalid lsblk device list")
+    return [d for d in payload["blockdevices"]
+            if isinstance(d, dict) and d.get("type") == "disk"
+            and isinstance(d.get("name"), str) and d["name"]]
 
 def main():
     root = tk.Tk()
@@ -34,7 +39,7 @@ def main():
     status = tk.StringVar(value="No disk is selected for installation by this screen.")
     try:
         for d in disks():
-            tree.insert("", "end", text=d["name"], values=(d.get("size"), d.get("model") or "Unknown", d.get("tran") or "Unknown"))
+            tree.insert("", "end", text=d["name"], values=(d.get("size") or "Unknown", d.get("model") or "Unknown", d.get("tran") or "Unknown"))
         allowed = live_session() and os.geteuid() != 0 and bool(shutil.which("calamares")) and bool(shutil.which("pkexec"))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         allowed = False
