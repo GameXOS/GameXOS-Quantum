@@ -116,3 +116,22 @@ class GpuMonitorTest(unittest.TestCase):
                     path.write_text(invalid + "\n")
                     self.assertNotIn(key + ":", self.monitor(tmp))
                 path.unlink()
+
+    def test_pci_class_and_boot_vga(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            for key, valid, invalid in (
+                ("class", ("0x030000", "0x0302AB"), ("0x0300", "0x03000G", "0x0300000", "0x030000\n0x030200")),
+                ("boot_vga", ("0", "1"), ("2", "-1", "01", "1\n0")),
+            ):
+                path = device / key
+                self.assertNotIn(key + ":", self.monitor(tmp))
+                for value in valid:
+                    path.write_text(value + "\n")
+                    self.assertIn(key + ": " + value, self.monitor(tmp))
+                    self.assertEqual(path.read_text(), value + "\n")
+                for value in ("", "unknown", *invalid):
+                    path.write_text(value + "\n")
+                    self.assertNotIn(key + ":", self.monitor(tmp))
+                path.unlink()
