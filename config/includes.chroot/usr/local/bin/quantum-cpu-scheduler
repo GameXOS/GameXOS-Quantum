@@ -21,6 +21,8 @@ def report(root=Path('/proc')):
             if not line.strip():
                 continue
             kind, *fields = line.split()
+            if kind not in ('some', 'full'):
+                raise ValueError('unknown PSI category')
             if kind in pressure:
                 raise ValueError('duplicate PSI category')
             values = {}
@@ -36,6 +38,8 @@ def report(root=Path('/proc')):
             if any(not math.isfinite(v) for k,v in values.items() if k != 'total'):
                 raise ValueError('non-finite PSI counter')
             pressure[kind] = values
+        if pressure and 'some' not in pressure:
+            raise ValueError('missing PSI some category')
         result['cpu_pressure'] = pressure or None
     except (OSError, ValueError):
         pass
