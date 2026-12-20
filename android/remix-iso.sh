@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 xorriso -indev "$src" -find / -type f -exec echo -- > "$work/layout.txt"
 cat "$work/layout.txt"
-mapfile -t candidates < <(tr -d "'" < "$work/layout.txt" | grep -E '/system\.(sfs|img)$' || true)
+mapfile -t candidates < <(tr -d "'" < "$work/layout.txt" | grep -E '/system\.(sfs|img|efs)$' || true)
 [[ ${#candidates[@]} == 1 ]] || { echo "No unique supported system image; inspect layout above"; exit 1; }
 system_path=${candidates[0]}
 mkdir "$work/root"
@@ -21,7 +21,16 @@ else
 fi
 img="$work/root/system.img"
 [[ -f "$img" ]] || { echo 'Unsupported system.sfs layout'; exit 1; }
-[[ $(blkid -p -s TYPE -o value "$img") == ext4 ]] || { echo 'Only ext4 system images supported'; exit 1; }
+fs_type=$(blkid -p -s TYPE -o value "$img")
+echo "Detected system filesystem: $fs_type"
+if [[ "$fs_type" != ext4 ]]; then
+  echo "Unsupported filesystem for safe in-place editing: $fs_type"
+  file "$img"
+  if [[ "$fs_type" == erofs ]] && command -v dump.erofs >/dev/null; then
+    dump.erofs -s "$img"
+  fi
+  exit 1
+fi
 # Refuse AVB footer or vbmeta-bearing images; never disable verified boot.
 python3 - "$img" <<'PY'
 import sys
