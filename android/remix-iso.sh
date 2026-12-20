@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 src=$(realpath "${1:?Input ISO}")
 out=$(realpath -m "${2:?Output ISO}")
 expected=${3:?Expected upstream SHA256}
@@ -39,12 +40,19 @@ printf 'QuantumXOS Android Edition\nDevelopment preview\n' > "$work/quantum-rele
 if [[ "$fs_type" == erofs ]]; then
   command -v mkfs.erofs
   command -v fsck.erofs
+  echo "Checking original EROFS"
   sudo fsck.erofs "$img"
+  echo "Extracting EROFS tree"
   sudo fsck.erofs --extract="$work/erofs-root" "$img"
+  sudo ls -la "$work/erofs-root"
+  sudo find "$work/erofs-root" -maxdepth 2 -type d -name etc -print
   dir="$work/erofs-root/etc"
-  if [[ -d "$work/erofs-root/system/etc" ]]; then dir="$work/erofs-root/system/etc"; fi
-  [[ -d "$dir" && ! -L "$dir" && ! -e "$dir/quantum-release" ]]
+  if sudo test -d "$work/erofs-root/system/etc" && ! sudo test -L "$work/erofs-root/system"; then dir="$work/erofs-root/system/etc"; fi
+  echo "Selected metadata directory: $dir"
+  sudo test -d "$dir"
+  if sudo test -L "$dir" || sudo test -e "$dir/quantum-release"; then echo "Unsafe or existing metadata destination"; exit 1; fi
   sudo install -o 0 -g 0 -m 0644 "$work/quantum-release" "$dir/quantum-release"
+  echo "Rebuilding EROFS"
   sudo mkfs.erofs -zlz4hc "$work/new.erofs" "$work/erofs-root"
   sudo fsck.erofs "$work/new.erofs"
   sudo fsck.erofs --extract="$work/verify-root" "$work/new.erofs"
