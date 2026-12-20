@@ -90,3 +90,13 @@ class DisplayTest(unittest.TestCase):
         result = tool["recommend"](dict(outputs=screens))
         self.assertIn("DP-1: no valid advertised refresh rates", result)
         self.assertIn("DP-2: 1920x1080 up to 144 Hz", result)
+
+    def test_recommend_rejects_nonpositive_resolution(self):
+        for width, height in [(0, 1080), (1920, -1)]:
+            with self.subTest(width=width, height=height):
+                screen = dict(name="DP-1", connected=True, enabled=True,
+                              currentModeId="1", modes=[dict(id=1,
+                              size=dict(width=width, height=height), refreshRate=144)])
+                result = tool["recommend"](dict(outputs=[screen]))
+                self.assertIn("invalid current resolution", result)
+                self.assertNotIn("144 Hz", result)
