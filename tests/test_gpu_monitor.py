@@ -244,3 +244,18 @@ class GpuMonitorTest(unittest.TestCase):
                     path.write_text(value + "\n")
                     self.assertNotIn(key + ":", self.monitor(tmp))
                 path.unlink()
+
+    def test_runtime_pm_control(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            power = Path(tmp) / "card0/device/power"
+            power.mkdir(parents=True)
+            control = power / "control"
+            self.assertNotIn("runtime_pm_control:", self.monitor(tmp))
+            for value in ("auto", "on"):
+                control.write_text(value + "\n")
+                self.assertIn("runtime_pm_control: " + value + "\n", self.monitor(tmp))
+                self.assertEqual(control.read_text(), value + "\n")
+            for value in ("", "off", "unknown", "auto\non"):
+                control.write_text(value + "\n")
+                self.assertNotIn("runtime_pm_control:", self.monitor(tmp))
+                self.assertEqual(control.read_text(), value + "\n")

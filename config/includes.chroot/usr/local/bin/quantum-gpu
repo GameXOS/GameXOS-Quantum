@@ -41,6 +41,13 @@ case "${1:-status}" in
     case "$value" in ''|*[!0-9]*) continue;; esac
     printf '  %s: %s ms\n' "$key" "$value"
    done
+   # Report the configured runtime PM policy without writing to sysfs.
+   if [ -r "$card/device/power/control" ]; then
+    policy=$(cat "$card/device/power/control" 2>/dev/null) || policy=
+    case "$policy" in
+     auto|on) printf '  runtime_pm_control: %s\n' "$policy";;
+    esac
+   fi
    # Read runtime PM state without changing power policy.
    if [ -r "$card/device/power/runtime_status" ]; then
     state=$(cat "$card/device/power/runtime_status" 2>/dev/null) || state=
