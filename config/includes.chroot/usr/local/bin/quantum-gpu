@@ -99,6 +99,16 @@ case "${1:-status}" in
     esac
     printf '  %s: %s\n' "$key" "$value"
    done
+   # Read measured GPU power in microwatts; never change power caps.
+   for sensor in "$card"/device/hwmon/hwmon*/power[0-9]*_average "$card"/device/hwmon/hwmon*/power[0-9]*_input; do
+    [ -r "$sensor" ] || continue
+    index=${sensor##*/power}
+    index=${index%_*}
+    case "$index" in ''|*[!0-9]*) continue;; esac
+    value=$(cat "$sensor" 2>/dev/null) || continue
+    case "$value" in ''|*[!0-9]*) continue;; esac
+    printf '  %s/%s: %s uW\n' "$(basename "$(dirname "$sensor")")" "${sensor##*/}" "$value"
+   done
    # Read fan tachometers in RPM without changing fan controls.
    for sensor in "$card"/device/hwmon/hwmon*/fan[0-9]*_input; do
     [ -r "$sensor" ] || continue
