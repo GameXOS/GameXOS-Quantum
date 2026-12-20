@@ -27,12 +27,15 @@ case "${1:-status}" in
       printf '  runtime_status: %s\n' "$state";;
     esac
    fi
-   for key in vendor device gpu_busy_percent mem_info_vram_total mem_info_vram_used; do
+   for key in vendor device subsystem_vendor subsystem_device revision gpu_busy_percent mem_info_vram_total mem_info_vram_used; do
     [ -r "$card/device/$key" ] || continue
     value=$(cat "$card/device/$key" 2>/dev/null) || continue
     case "$key" in
-     vendor|device)
+     vendor|device|subsystem_vendor|subsystem_device)
       case "$value" in 0x[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;; *) continue;; esac
+      ;;
+     revision)
+      case "$value" in 0x[0-9a-fA-F][0-9a-fA-F]) ;; *) continue;; esac
       ;;
      gpu_busy_percent|mem_info_vram_total|mem_info_vram_used)
       case "$value" in ''|*[!0-9]*) continue;; esac
