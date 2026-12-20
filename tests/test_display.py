@@ -109,3 +109,11 @@ class DisplayTest(unittest.TestCase):
                 data = dict(outputs=[dict(screen, **current)])
                 self.assertNotIn("144*", tool["modes"](data))
                 self.assertIn("current mode unknown", tool["recommend"](data))
+
+    def test_null_mode_id_does_not_match_literal_current_id(self):
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="None",
+                      modes=[dict(id=None, size=dict(width=1920, height=1080), refreshRate=144),
+                             dict(id="None", size=dict(width=1920, height=1080), refreshRate=60)])
+        result = tool["modes"](dict(outputs=[screen]))
+        self.assertIn("60*, 144 Hz", result)
+        self.assertNotIn("144*", result)
