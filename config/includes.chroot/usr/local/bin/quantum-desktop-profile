@@ -25,7 +25,12 @@ def main():
     parser.add_argument("profile", choices=("status", *EFFECTS["blurEnabled"]))
     parser.add_argument("--preview", action="store_true",
                         help="Show preset values without accessing or changing KDE settings")
+    parser.add_argument("--check", action="store_true",
+                        help="Check whether the effective settings match a preset without writing")
     args = parser.parse_args()
+    if args.check and (args.preview or args.profile == "status"):
+        parser.error("--check requires a preset and cannot be combined with --preview")
+    read_only = args.profile == "status" or args.check
     if args.preview:
         if args.profile == "status":
             parser.error("--preview requires high, ultra or extreme")
@@ -33,10 +38,10 @@ def main():
         for key, profiles in EFFECTS.items():
             print(f"{key}: {'true' if profiles[args.profile] else 'false'}")
         return 0
-    if not shutil.which("kwreadconfig6" if args.profile == "status" else "kwriteconfig6"):
+    if not shutil.which("kwreadconfig6" if read_only else "kwriteconfig6"):
         print("Required KDE configuration tool is unavailable.", file=sys.stderr)
         return 1
-    if args.profile == "status":
+    if read_only:
         # Let KDE resolve user and system configuration layers, even without a user file.
         observed = {}
         for key in EFFECTS:
@@ -55,6 +60,15 @@ def main():
                 return command_exit(value.returncode)
             observed[key] = value.stdout.strip() or "system default"
             print(f"{key}: {observed[key]}")
+        if args.check:
+            mismatches = [key for key, profiles in EFFECTS.items()
+                          if observed[key].lower() != ("true" if profiles[args.profile] else "false")]
+            if mismatches:
+                print("Preset mismatch: " + ", ".join(mismatches))
+            else:
+                print(f"Configured settings match {args.profile}.")
+            print("Runtime effect activation and GPU performance have not been verified.")
+            return 1 if mismatches else 0
         matches = [
             name for name in EFFECTS["blurEnabled"]
             if all(observed[key].lower() == ("true" if profiles[name] else "false")
