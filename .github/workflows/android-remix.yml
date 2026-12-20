@@ -14,12 +14,11 @@ jobs:
       - run: bash -n android/remix-iso.sh
   remix:
     needs: validate
-    if: vars.BLISS_ISO_URL != '' && vars.BLISS_ISO_SHA256 != ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      ISO_URL: ${{ vars.BLISS_ISO_URL }}
-      ISO_SHA: ${{ vars.BLISS_ISO_SHA256 }}
+      ISO_URL: https://downloads.sourceforge.net/project/blissos-dev/Official/BlissOS20/Vanilla/BlissOS-v20.2-x86_64_tablet-OFFICIAL-vanilla-DesktopAlpha-20261204/BlissOS-v20.2-x86_64_tablet-OFFICIAL-vanilla-DesktopAlpha-20261204.iso
+      ISO_SHA: b0f42cd2e3c2f01b300357b20da6a9320853e72e1d409f9e3abe7ee63d2f5041
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y xorriso squashfs-tools e2fsprogs qemu-system-x86
@@ -39,11 +38,5 @@ jobs:
           path: |
             remix.log
             QuantumXOS-Android.iso.boot.txt
-      - name: Upload structural preview (not boot tested)
-        uses: actions/upload-artifact@v4
-        with:
-          name: QuantumXOS-Android-structural-preview
-          path: |
-            QuantumXOS-Android.iso
-            QuantumXOS-Android.iso.sha256
-          if-no-files-found: error
+      - name: Verify local preview checksum
+        run: sha256sum -c QuantumXOS-Android.iso.sha256
