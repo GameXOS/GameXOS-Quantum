@@ -67,6 +67,16 @@ def vrr(data):
 
 
 
+def resolution(size):
+    """Accept only positive integer pixel dimensions, ignoring extra metadata."""
+    if not isinstance(size, dict):
+        return None
+    width, height = size.get("width"), size.get("height")
+    if type(width) is not int or type(height) is not int or min(width, height) <= 0:
+        return None
+    return width, height
+
+
 def recommend(data):
     """Recommend only advertised modes at the current resolution."""
     lines = []
@@ -81,19 +91,19 @@ def recommend(data):
         if current is None:
             lines.append(f"{name}: current mode unknown; no recommendation")
             continue
-        size = current["size"]
-        if min(int(size["width"]), int(size["height"])) <= 0:
+        size = resolution(current.get("size"))
+        if size is None:
             lines.append(f"{name}: invalid current resolution; no recommendation")
             continue
         rates = []
         for mode in available:
-            if mode_id(mode.get("id")) is None or mode["size"] != size:
+            if mode_id(mode.get("id")) is None or resolution(mode.get("size")) != size:
                 continue
             hz = refresh_rate(mode.get("refreshRate"))
             if hz is not None:
                 rates.append(hz)
         if rates:
-            lines.append(f"{name}: {size['width']}x{size['height']} up to {max(rates):g} Hz (advertised; not applied)")
+            lines.append(f"{name}: {size[0]}x{size[1]} up to {max(rates):g} Hz (advertised; not applied)")
         else:
             lines.append(f"{name}: no valid advertised refresh rates at current resolution")
     return "\n".join(lines) if lines else "No eligible active displays."
