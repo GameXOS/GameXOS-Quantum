@@ -46,17 +46,36 @@ if [[ "$fs_type" == erofs ]]; then
   sudo fsck.erofs --extract="$work/erofs-root" "$img"
   sudo ls -la "$work/erofs-root"
   sudo find "$work/erofs-root" -maxdepth 2 -type d -name etc -print
-  dir="$work/erofs-root/etc"
-  if sudo test -d "$work/erofs-root/system/etc" && ! sudo test -L "$work/erofs-root/system"; then dir="$work/erofs-root/system/etc"; fi
-  echo "Selected metadata directory: $dir"
-  sudo test -d "$dir"
-  if sudo test -L "$dir" || sudo test -e "$dir/quantum-release"; then echo "Unsafe or existing metadata destination"; exit 1; fi
-  sudo install -o 0 -g 0 -m 0644 "$work/quantum-release" "$dir/quantum-release"
-  echo "Rebuilding EROFS"
+  inner="$work/erofs-root/system.img"
+  sudo test -f "$inner"
+  if sudo test -L "$inner"; then echo "Unexpected inner image symlink"; exit 1; fi
+  echo "Inner image metadata:"
+  sudo cat "$work/erofs-root/system_image_info.txt"
+  inner_type=$(sudo blkid -p -s TYPE -o value "$inner")
+  echo "Inner filesystem: $inner_type"
+  [[ "$inner_type" == ext4 ]] || { echo "Unsupported inner filesystem"; exit 1; }
+  sudo python3 - "$inner" <<'PY'
+import sys
+with open(sys.argv[1], 'rb') as f:
+    f.seek(-64, 2)
+    if f.read(4) == b'AVBf':
+        raise SystemExit('Inner AVB protected image: unsupported')
+PY
+  if sudo grep -Ei 'verity|avb|hash|digest|signature' "$work/erofs-root/system_image_info.txt"; then
+    echo "Potential integrity metadata requires review"; exit 1
+  fi
+  sudo e2fsck -fn "$inner"
+  dir=/etc
+  if sudo debugfs -R 'stat /system/etc' "$inner" 2>/dev/null | grep -q 'Type: directory'; then dir=/system/etc; fi
+  sudo debugfs -R "stat $dir" "$inner" 2>/dev/null | grep -q 'Type: directory'
+  sudo debugfs -w -R "write $work/quantum-release $dir/quantum-release" "$inner"
+  sudo debugfs -R "cat $dir/quantum-release" "$inner" 2>/dev/null | cmp - "$work/quantum-release"
+  sudo e2fsck -fn "$inner"
+  echo "Rebuilding outer EROFS"
   sudo mkfs.erofs -zlz4hc "$work/new.erofs" "$work/erofs-root"
   sudo fsck.erofs "$work/new.erofs"
   sudo fsck.erofs --extract="$work/verify-root" "$work/new.erofs"
-  sudo cmp "$work/quantum-release" "$work/verify-root/${dir#"$work/erofs-root/"}/quantum-release"
+  sudo cmp "$inner" "$work/verify-root/system.img"
   sudo mv "$work/new.erofs" "$img"
 else
   e2fsck -fn "$img"
