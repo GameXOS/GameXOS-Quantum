@@ -228,3 +228,19 @@ class GpuMonitorTest(unittest.TestCase):
             (platform / "subsystem").unlink()
             (platform / "subsystem").symlink_to("/sys/bus/invalid")
             self.assertNotIn("bus:", self.monitor(root))
+
+    def test_runtime_power_accounting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            power = Path(tmp) / "card0/device/power"
+            power.mkdir(parents=True)
+            for key in ("runtime_active_time", "runtime_suspended_time"):
+                path = power / key
+                self.assertNotIn(key + ":", self.monitor(tmp))
+                for value in ("0", "42", "4294967296"):
+                    path.write_text(value + "\n")
+                    self.assertIn(key + ": " + value + " ms\n", self.monitor(tmp))
+                    self.assertEqual(path.read_text(), value + "\n")
+                for value in ("", "-1", "1.5", "unknown", "1\n2"):
+                    path.write_text(value + "\n")
+                    self.assertNotIn(key + ":", self.monitor(tmp))
+                path.unlink()
