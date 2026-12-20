@@ -259,3 +259,18 @@ class GpuMonitorTest(unittest.TestCase):
                 control.write_text(value + "\n")
                 self.assertNotIn("runtime_pm_control:", self.monitor(tmp))
                 self.assertEqual(control.read_text(), value + "\n")
+
+    def test_runtime_autosuspend_delay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            power = Path(tmp) / "card0/device/power"
+            power.mkdir(parents=True)
+            delay = power / "autosuspend_delay_ms"
+            self.assertNotIn("autosuspend_delay_ms:", self.monitor(tmp))
+            for value in ("-1", "0", "2000", "2147483647"):
+                delay.write_text(value + "\n")
+                self.assertIn("autosuspend_delay_ms: " + value + " ms\n", self.monitor(tmp))
+                self.assertEqual(delay.read_text(), value + "\n")
+            for value in ("", "-2", "unknown", "1.5", "1\n2"):
+                delay.write_text(value + "\n")
+                self.assertNotIn("autosuspend_delay_ms:", self.monitor(tmp))
+                self.assertEqual(delay.read_text(), value + "\n")
