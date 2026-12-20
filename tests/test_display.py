@@ -157,3 +157,15 @@ class DisplayTest(unittest.TestCase):
                 screen["currentModeId"] = "1"
                 self.assertIn("60*, 144 Hz", tool["modes"](data))
                 self.assertIn("up to 60 Hz", tool["recommend"](data))
+
+    def test_boolean_refresh_rates_are_not_displayed_or_recommended(self):
+        size = dict(width=1920, height=1080)
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(id=1, size=size, refreshRate=True),
+                             dict(id=2, size=size, refreshRate=False)])
+        data = dict(outputs=[screen])
+        self.assertIn("No modes reported", tool["modes"](data))
+        self.assertIn("no valid advertised refresh rates", tool["recommend"](data))
+        screen["modes"].append(dict(id=3, size=size, refreshRate=59.94))
+        self.assertIn("1920x1080: 59.94 Hz", tool["modes"](data))
+        self.assertIn("up to 59.94 Hz", tool["recommend"](data))
