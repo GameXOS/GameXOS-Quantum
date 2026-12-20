@@ -285,3 +285,22 @@ class DesktopProfileTest(unittest.TestCase):
                     self.assertIn("exit 7", stderr.getvalue())
                     self.assertIn(diagnostic or "no diagnostic output", stderr.getvalue())
                     self.assertIn("no settings changed", stderr.getvalue())
+
+    def test_write_failure_reports_exit_and_diagnostic(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        for name in ("high", "ultra", "extreme"):
+            for diagnostic in ("configuration is immutable", ""):
+                with self.subTest(name=name, diagnostic=diagnostic):
+                    stderr = StringIO()
+                    results = [subprocess.CompletedProcess([], 0),
+                               subprocess.CompletedProcess([], 0),
+                               subprocess.CompletedProcess([], 9, "", diagnostic)]
+                    with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
+                        self.assertEqual(profile.main(), 9)
+                    self.assertEqual(calls.call_count, 3)
+                    self.assertTrue(calls.call_args.kwargs["capture_output"])
+                    self.assertIn("contrastEnabled (exit 9)", stderr.getvalue())
+                    self.assertIn(diagnostic or "no diagnostic output", stderr.getvalue())
+                    self.assertIn("reload skipped", stderr.getvalue())
