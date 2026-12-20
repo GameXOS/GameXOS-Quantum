@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=QuantumXOS Recovery
+Comment=Read-only recovery diagnostics
+Exec=/usr/bin/python3 /usr/local/lib/quantum-recovery.py
+Icon=system-help
+Terminal=true
+Categories=System;
