@@ -1,0 +1,49 @@
+name: QuantumXOS Android Remix
+on:
+  push:
+    branches: [android-x86_64]
+    paths: ['android/**', '.github/workflows/android-remix.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n android/remix-iso.sh
+  remix:
+    needs: validate
+    if: vars.BLISS_ISO_URL != '' && vars.BLISS_ISO_SHA256 != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ISO_URL: ${{ vars.BLISS_ISO_URL }}
+      ISO_SHA: ${{ vars.BLISS_ISO_SHA256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y xorriso squashfs-tools e2fsprogs qemu-system-x86
+      - name: Download verified upstream ISO
+        run: |
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' "$ISO_URL" -o bliss.iso
+          printf '%s  bliss.iso\n' "$ISO_SHA" | sha256sum -c -
+      - name: Remix ISO
+        run: |
+          set -o pipefail
+          bash android/remix-iso.sh bliss.iso QuantumXOS-Android.iso "$ISO_SHA" 2>&1 | tee remix.log
+      - name: Preserve logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Android-remix-log
+          path: |
+            remix.log
+            QuantumXOS-Android.iso.boot.txt
+      - name: Upload structural preview (not boot tested)
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantumXOS-Android-structural-preview
+          path: |
+            QuantumXOS-Android.iso
+            QuantumXOS-Android.iso.sha256
+          if-no-files-found: error
