@@ -17,10 +17,13 @@ def mode_id(value):
 
 
 def refresh_rate(value):
-    """Reject boolean refresh rates instead of treating True as 1 Hz."""
+    """Normalize valid refresh rates and ignore malformed values."""
     if isinstance(value, bool):
         return None
-    hz = float(value)
+    try:
+        hz = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
     return hz if math.isfinite(hz) and hz > 0 else None
 
 
@@ -37,7 +40,7 @@ def modes(data):
         for mode in output.get("modes", []):
             size = mode["size"]
             key = (int(size["width"]), int(size["height"]))
-            hz = refresh_rate(mode["refreshRate"])
+            hz = refresh_rate(mode.get("refreshRate"))
             if min(key) <= 0 or hz is None:
                 continue
             rates = groups.setdefault(key, {})
@@ -86,7 +89,7 @@ def recommend(data):
         for mode in available:
             if mode_id(mode.get("id")) is None or mode["size"] != size:
                 continue
-            hz = refresh_rate(mode["refreshRate"])
+            hz = refresh_rate(mode.get("refreshRate"))
             if hz is not None:
                 rates.append(hz)
         if rates:
