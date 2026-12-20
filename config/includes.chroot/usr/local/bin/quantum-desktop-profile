@@ -53,6 +53,8 @@ def main():
              "--key", key, "true" if profiles[args.profile] else "false"],
             check=False, timeout=10)
         if result.returncode:
+            print(f"Cannot write {key}; settings may be partially saved. "
+                  "KWin reload skipped; profile activation not verified.", file=sys.stderr)
             return result.returncode
     reload = subprocess.run([qdbus, "org.kde.KWin", "/KWin", "reconfigure"],
                             text=True, capture_output=True, check=False, timeout=10)
