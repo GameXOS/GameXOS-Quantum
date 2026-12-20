@@ -117,3 +117,11 @@ class DisplayTest(unittest.TestCase):
         result = tool["modes"](dict(outputs=[screen]))
         self.assertIn("60*, 144 Hz", result)
         self.assertNotIn("144*", result)
+
+    def test_recommend_excludes_unidentified_modes(self):
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(id=1, size=dict(width=1920, height=1080), refreshRate=60),
+                             dict(id=None, size=dict(width=1920, height=1080), refreshRate=144)])
+        result = tool["recommend"](dict(outputs=[screen]))
+        self.assertIn("up to 60 Hz", result)
+        self.assertNotIn("144", result)
