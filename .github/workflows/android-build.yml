@@ -1,0 +1,44 @@
+name: QuantumXOS Android Build
+on:
+  push:
+    branches: [android-x86_64]
+    paths: ['android/**', '.github/workflows/android-build.yml']
+  workflow_dispatch:
+    inputs:
+      full_build:
+        description: Run full Android build on a provisioned runner
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: quantum-android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate build script syntax
+        run: bash -n android/build-platform.sh
+      - name: Verify upstream manifest branch exists
+        run: git ls-remote --exit-code --heads https://github.com/BlissOS/platform_manifest.git refs/heads/xylobium-x86
+  platform:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.full_build && github.ref == 'refs/heads/android-x86_64'
+    runs-on: [self-hosted, linux, x64, quantum-android]
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Android platform
+        shell: bash
+        run: |
+          set -o pipefail
+          bash android/build-platform.sh "$RUNNER_TEMP/quantum-aosp-${GITHUB_RUN_ID}" 2>&1 | tee android-build.log
+      - name: Preserve build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Android-build-log
+          path: android-build.log
+          if-no-files-found: warn
