@@ -113,7 +113,8 @@ def main():
     if reload.returncode:
         print("Settings saved, but KWin reload failed; profile activation not verified.", file=sys.stderr)
         return reload.returncode
-    print(f"Applied {args.profile.capitalize()} KWin effects profile.")
+    print(f"Configured {args.profile.capitalize()} KWin effects profile; KWin reload succeeded.")
+    print("Runtime effect activation and GPU performance have not been verified.")
     return 0
 
 
