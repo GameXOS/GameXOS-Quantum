@@ -127,3 +127,33 @@ class DesktopProfileTest(unittest.TestCase):
                 self.assertIn("contrastEnabled", stderr.getvalue())
                 self.assertIn("status incomplete", stderr.getvalue())
                 self.assertTrue(all(call.args[0][0] == "kwreadconfig6" for call in calls.call_args_list))
+
+    def test_status_identifies_configured_preset(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        for values, expected in (
+            (["true", "true", "false", "false"], "high"),
+            (["true", "true", "true", "false"], "ultra"),
+            (["true", "true", "true", "true"], "extreme"),
+            (["false", "true", "true", "true"], "custom or unknown"),
+            (["true", "true", "", "false"], "custom or unknown"),
+        ):
+            with self.subTest(values=values):
+                stdout = StringIO()
+                results = [subprocess.CompletedProcess([], 0, value, "") for value in values]
+                with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", side_effect=results), redirect_stdout(stdout):
+                    self.assertEqual(profile.main(), 0)
+                self.assertIn(f"Configured preset: {expected}", stdout.getvalue())
+
+    def test_failed_status_never_identifies_preset(self):
+        from contextlib import redirect_stdout, redirect_stderr
+        from io import StringIO
+
+        stdout, stderr = StringIO(), StringIO()
+        results = [subprocess.CompletedProcess([], 0, "true", ""),
+                   subprocess.CompletedProcess([], 7, "", "read failed")]
+        with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", side_effect=results), redirect_stdout(stdout), redirect_stderr(stderr):
+            self.assertEqual(profile.main(), 7)
+        self.assertNotIn("Configured preset:", stdout.getvalue())
+        self.assertIn("status incomplete", stderr.getvalue())
