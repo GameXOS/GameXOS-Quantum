@@ -333,3 +333,22 @@ class GpuMonitorTest(unittest.TestCase):
             for name in tuple(values)[2:]:
                 self.assertNotIn(name, output)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
+
+    def test_clock_frequency_telemetry_is_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sensor = Path(tmp) / "card0/device/hwmon/hwmon0"
+            sensor.mkdir(parents=True)
+            values = {"freq1_input": "2500000000", "freq2_input": "0",
+                      "freq3_input": "4294967296", "freq4_input": "-1",
+                      "freq5bad_input": "42", "freq6_input": "1.5",
+                      "freq7_input": "1\n2", "freq8_input": "",
+                      "freq1_max": "3000000000"}
+            for name, value in values.items():
+                (sensor / name).write_text(value + "\n")
+            before = {p: p.read_bytes() for p in sensor.iterdir()}
+            output = self.monitor(tmp)
+            for name in tuple(values)[:3]:
+                self.assertIn(f"hwmon0/{name}: {values[name]} Hz\n", output)
+            for name in tuple(values)[3:]:
+                self.assertNotIn(name, output)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
