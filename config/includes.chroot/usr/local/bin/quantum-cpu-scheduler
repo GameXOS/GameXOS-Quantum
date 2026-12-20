@@ -35,6 +35,8 @@ def report(root=Path('/proc')):
                 k, v = field.split('=', 1)
                 if k in values:
                     raise ValueError('duplicate PSI counter')
+                if k == 'total' and (not v.isascii() or not v.isdigit()):
+                    raise ValueError('invalid PSI total format')
                 values[k] = int(v) if k == 'total' else float(v)
             if not {'avg10', 'avg60', 'avg300', 'total'} <= values.keys():
                 raise ValueError('incomplete PSI counters')
