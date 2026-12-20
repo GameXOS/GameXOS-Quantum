@@ -296,3 +296,22 @@ class GpuMonitorTest(unittest.TestCase):
             for name in ("fan2", "fan3", "fan4", "fan5", "fan6", "fan7", "pwm"):
                 self.assertNotIn(name, output)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
+
+    def test_power_measurements_are_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sensor = Path(tmp) / "card0/device/hwmon/hwmon0"
+            sensor.mkdir(parents=True)
+            values = {"power1_average": "125000000", "power1_input": "0",
+                      "power2_input": "4294967296", "power3_input": "-1",
+                      "power4_average": "1.5", "power5bad_input": "42",
+                      "power6_input": "1\n2", "power7_average": "",
+                      "power1_cap": "150000000", "power1_cap_max": "200000000"}
+            for name, value in values.items():
+                (sensor / name).write_text(value + "\n")
+            before = {p: p.read_bytes() for p in sensor.iterdir()}
+            output = self.monitor(tmp)
+            for name in ("power1_average", "power1_input", "power2_input"):
+                self.assertIn(f"hwmon0/{name}: {values[name]} uW\n", output)
+            for name in tuple(values)[3:]:
+                self.assertNotIn(name, output)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
