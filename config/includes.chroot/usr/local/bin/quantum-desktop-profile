@@ -116,7 +116,7 @@ def main():
             return 1
         actual = readback.stdout.strip().lower()
         if readback.returncode or actual != expected:
-            detail = (f"read failed (exit {readback.returncode}): {readback.stderr.strip()}"
+            detail = (f"read failed (exit {readback.returncode}): {readback.stderr.strip() or 'no diagnostic output'}"
                       if readback.returncode else f"observed {actual or '<empty>'}")
             print(f"Cannot verify {key}: expected {expected}, {detail}; settings may be saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
