@@ -42,7 +42,7 @@ class SchedulerTest(unittest.TestCase):
             (root / "pressure").mkdir()
             for value in ("nan", "inf", "-1"):
                 with self.subTest(load=value):
-                    (root / "loadavg").write_text(f"{value} 0 0 1/2")
+                    (root / "loadavg").write_text(f"{value} 0 0 1/2 123")
                     self.assertIsNone(report(root)["load"])
             for line in ("some total=1", "some avg10=nan avg60=0 avg300=0 total=1",
                          "some avg10=101 avg60=0 avg300=0 total=1", ""):
@@ -98,3 +98,15 @@ class SchedulerTest(unittest.TestCase):
                 with self.subTest(counts=counts):
                     path.write_text(f"0 0 0 {counts} 123\n")
                     self.assertEqual(report(root)["load"]["tasks"], 1)
+
+    def test_load_snapshot_format(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "loadavg"
+            for snapshot in ("0 0 0 1/2", "0 0 0 1/2 bad",
+                             "0 0 0 1/2 -1", "0 0 0 1/2 123 extra"):
+                with self.subTest(snapshot=snapshot):
+                    path.write_text(snapshot)
+                    self.assertIsNone(report(root)["load"])
+            path.write_text("0 0 0 1/2 123\n")
+            self.assertEqual(report(root)["load"]["tasks"], 2)
