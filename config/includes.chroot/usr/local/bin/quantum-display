@@ -100,8 +100,12 @@ def recommend(data):
         name = output["name"]
         available = reported_modes(output)
         current_id = mode_id(output.get("currentModeId"))
-        current = next((m for m in available if current_id is not None and
-                        mode_id(m.get("id")) == current_id), None)
+        matches = [m for m in available if current_id is not None and
+                   mode_id(m.get("id")) == current_id]
+        if len(matches) > 1:
+            lines.append(f"{name}: ambiguous current mode; no recommendation")
+            continue
+        current = matches[0] if matches else None
         if current is None:
             lines.append(f"{name}: current mode unknown; no recommendation")
             continue

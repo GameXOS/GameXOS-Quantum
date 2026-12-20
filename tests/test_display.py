@@ -254,3 +254,14 @@ class DisplayTest(unittest.TestCase):
                 self.assertIn("No eligible", tool["recommend"](data))
         self.assertIn("144* Hz", tool["modes"](dict(outputs=[screen])))
         self.assertIn("up to 144 Hz", tool["recommend"](dict(outputs=[screen])))
+
+    def test_duplicate_current_mode_id_is_ambiguous(self):
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(id=1, size=dict(width=1920, height=1080), refreshRate=60),
+                             dict(id="1", size=dict(width=1280, height=720), refreshRate=144)])
+        other = dict(name="DP-2", connected=True, enabled=True, currentModeId="1",
+                     modes=[dict(id=1, size=dict(width=1920, height=1080), refreshRate=120)])
+        result = tool["recommend"](dict(outputs=[screen, other]))
+        self.assertIn("DP-1: ambiguous current mode; no recommendation", result)
+        self.assertIn("DP-2: 1920x1080 up to 120 Hz", result)
+        self.assertNotIn("144 Hz", result)
