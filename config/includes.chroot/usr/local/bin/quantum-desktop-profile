@@ -61,8 +61,13 @@ def main():
             print(f"Cannot write {key}; settings may be partially saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
             return result.returncode
-    reload = subprocess.run([qdbus, "org.kde.KWin", "/KWin", "reconfigure"],
-                            text=True, capture_output=True, check=False, timeout=10)
+    try:
+        reload = subprocess.run([qdbus, "org.kde.KWin", "/KWin", "reconfigure"],
+                                text=True, capture_output=True, check=False, timeout=10)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        print(f"Settings saved, but KWin reload interrupted: {exc}; "
+              "profile activation not verified.", file=sys.stderr)
+        return 1
     if reload.returncode:
         print("Settings saved, but KWin reload failed; profile activation not verified.", file=sys.stderr)
         return reload.returncode
