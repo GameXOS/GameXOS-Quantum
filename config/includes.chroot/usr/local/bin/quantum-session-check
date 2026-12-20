@@ -1,0 +1,39 @@
+#!/usr/bin/python3
+"""Check for a local, active Plasma session without changing settings."""
+import subprocess
+import sys
+
+
+def command(*args):
+    return subprocess.run(args, capture_output=True, text=True, timeout=10, check=True).stdout
+
+
+def active_plasma(run=command):
+    for row in run('loginctl', 'list-sessions', '--no-legend', '--no-pager').splitlines():
+        fields = row.split()
+        if not fields:
+            continue
+        properties = dict(line.split('=', 1) for line in run(
+            'loginctl', 'show-session', fields[0], '--no-pager',
+            '-p', 'Active', '-p', 'Remote', '-p', 'Type', '-p', 'Class', '-p', 'User'
+        ).splitlines() if '=' in line)
+        uid = properties.get('User', '')
+        if (properties.get('Active') != 'yes' or properties.get('Remote') != 'no'
+                or properties.get('Class') != 'user' or properties.get('Type') not in ('x11', 'wayland')
+                or not uid.isdecimal() or int(uid) == 0):
+            continue
+        processes = set(run('ps', '-u', uid, '-o', 'comm=').split())
+        compositor = 'kwin_wayland' if properties['Type'] == 'wayland' else 'kwin_x11'
+        if {'plasmashell', compositor} <= processes:
+            return True
+    return False
+
+
+if __name__ == '__main__':
+    try:
+        ready = active_plasma()
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f'Session check failed: {exc}', file=sys.stderr)
+        sys.exit(2)
+    print('Plasma session processes detected' if ready else 'No active local Plasma session detected')
+    sys.exit(0 if ready else 1)
