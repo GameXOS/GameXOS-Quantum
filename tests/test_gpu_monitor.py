@@ -274,3 +274,25 @@ class GpuMonitorTest(unittest.TestCase):
                 delay.write_text(value + "\n")
                 self.assertNotIn("autosuspend_delay_ms:", self.monitor(tmp))
                 self.assertEqual(delay.read_text(), value + "\n")
+
+    def test_fan_tachometers_are_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hwmon = Path(tmp) / "card0/device/hwmon"
+            for name, value in (("hwmon0", "0"), ("hwmon1", "2400")):
+                sensor = hwmon / name
+                sensor.mkdir(parents=True)
+                (sensor / "fan1_input").write_text(value + "\n")
+                (sensor / "pwm1").write_text("128\n")
+                (sensor / "pwm1_enable").write_text("2\n")
+            sensor = hwmon / "hwmon1"
+            for name, value in (("fan2_input", "-1"), ("fan3_input", "unknown"),
+                                ("fan4_input", "1\n2"), ("fan5bad_input", "900"),
+                                ("fan6_input", ""), ("fan7_input", "1.5")):
+                (sensor / name).write_text(value + "\n")
+            before = {p: p.read_bytes() for p in hwmon.rglob("*") if p.is_file()}
+            output = self.monitor(tmp)
+            self.assertIn("hwmon0/fan1_input: 0 RPM\n", output)
+            self.assertIn("hwmon1/fan1_input: 2400 RPM\n", output)
+            for name in ("fan2", "fan3", "fan4", "fan5", "fan6", "fan7", "pwm"):
+                self.assertNotIn(name, output)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
