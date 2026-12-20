@@ -25,10 +25,14 @@ def main():
     if args.profile == "status":
         # Let KDE resolve user and system configuration layers, even without a user file.
         for key in EFFECTS:
-            value = subprocess.run(
-                ["kwreadconfig6", "--file", "kwinrc", "--group", "Plugins",
-                 "--key", key, "--default", "system default"],
-                text=True, capture_output=True, check=False, timeout=10)
+            try:
+                value = subprocess.run(
+                    ["kwreadconfig6", "--file", "kwinrc", "--group", "Plugins",
+                     "--key", key, "--default", "system default"],
+                    text=True, capture_output=True, check=False, timeout=10)
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                print(f"Cannot read {key}: {exc}; status incomplete.", file=sys.stderr)
+                return 1
             if value.returncode:
                 print(f"Cannot read {key}: {value.stderr.strip()}", file=sys.stderr)
                 return value.returncode
