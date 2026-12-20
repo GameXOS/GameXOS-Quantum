@@ -2,7 +2,13 @@
 """Read scheduler pressure and runnable tasks without changing kernel settings."""
 import json
 import math
+import re
 from pathlib import Path
+
+def decimal_counter(value):
+    if re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', value) is None:
+        raise ValueError('invalid decimal counter format')
+    return float(value)
 
 def report(root=Path('/proc')):
     result = {'load': None, 'cpu_pressure': None}
@@ -14,7 +20,7 @@ def report(root=Path('/proc')):
         if len(counts) != 2 or not all(value.isascii() and value.isdigit() for value in counts):
             raise ValueError('invalid task count format')
         running, total = map(int, counts)
-        averages = [float(value) for value in fields[:3]]
+        averages = [decimal_counter(value) for value in fields[:3]]
         if not all(math.isfinite(value) and value >= 0 for value in averages) or not 0 <= running <= total or total == 0:
             raise ValueError('invalid load counters')
         result['load'] = {'1m': averages[0], '5m': averages[1], '15m': averages[2], 'runnable': running, 'tasks': total}
@@ -37,7 +43,7 @@ def report(root=Path('/proc')):
                     raise ValueError('duplicate PSI counter')
                 if k == 'total' and (not v.isascii() or not v.isdigit()):
                     raise ValueError('invalid PSI total format')
-                values[k] = int(v) if k == 'total' else float(v)
+                values[k] = int(v) if k == 'total' else decimal_counter(v)
             if not {'avg10', 'avg60', 'avg300', 'total'} <= values.keys():
                 raise ValueError('incomplete PSI counters')
             if values['total'] < 0 or any(not 0 <= values[k] <= 100 for k in ('avg10', 'avg60', 'avg300')):
