@@ -28,6 +28,15 @@ class DesktopProfileTest(unittest.TestCase):
             result = profile.main()
         return result, [call.args[0] for call in calls.call_args_list]
 
+    def test_signal_termination_returns_conventional_shell_status(self):
+        for name in ("high", "ultra", "extreme"):
+            with self.subTest(name=name):
+                result, calls = self.apply(name, reload_code=-15)
+                self.assertEqual(result, 143)
+                self.assertEqual(calls[-1][-1], "reconfigure")
+        with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", return_value=subprocess.CompletedProcess([], -9, "", "")):
+            self.assertEqual(profile.main(), 137)
+
     def test_presets_write_explicit_values_and_reload(self):
         expected = {
             "high": ["true", "true", "false", "false"],
