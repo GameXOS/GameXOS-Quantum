@@ -89,13 +89,15 @@ def main():
             result = subprocess.run(
                 ["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
                  "--key", key, "true" if profiles[args.profile] else "false"],
-                check=False, timeout=10)
+                text=True, capture_output=True, check=False, timeout=10)
         except (subprocess.TimeoutExpired, OSError) as exc:
             print(f"Cannot write {key}: {exc}; settings may be partially saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
             return 1
         if result.returncode:
-            print(f"Cannot write {key}; settings may be partially saved. "
+            detail = (result.stderr or "").strip() or "no diagnostic output"
+            print(f"Cannot write {key} (exit {result.returncode}): {detail}; "
+                  "settings may be partially saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
             return result.returncode
     # KConfig can reject or override writes (for example, immutable settings).
