@@ -168,3 +168,23 @@ class GpuMonitorTest(unittest.TestCase):
                     path.write_text(value + "\n")
                     self.assertNotIn(key + ":", self.monitor(tmp))
                 path.unlink()
+
+    def test_memory_utilization_and_gtt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            for key, valid, invalid in (
+                ("mem_busy_percent", ("0", "42", "100"), ("101", "-1", "4.2")),
+                ("mem_info_gtt_total", ("0", "17179869184"), ("-1", "1.5")),
+                ("mem_info_gtt_used", ("0", "4294967296"), ("-1", "1.5")),
+            ):
+                path = device / key
+                self.assertNotIn(key + ":", self.monitor(tmp))
+                for value in valid:
+                    path.write_text(value + "\n")
+                    self.assertIn(key + ": " + value + "\n", self.monitor(tmp))
+                    self.assertEqual(path.read_text(), value + "\n")
+                for value in ("", "unknown", "1\n2", *invalid):
+                    path.write_text(value + "\n")
+                    self.assertNotIn(key + ":", self.monitor(tmp))
+                path.unlink()
