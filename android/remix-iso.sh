@@ -6,7 +6,7 @@ expected=${3:?Expected upstream SHA256}
 [[ $expected =~ ^[a-fA-F0-9]{64}$ && "$src" != "$out" && ! -e "$out" ]]
 printf '%s  %s\n' "$expected" "$src" | sha256sum -c -
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'sudo rm -rf -- "$work"' EXIT
 xorriso -indev "$src" -find / -type f -exec echo -- > "$work/layout.txt"
 cat "$work/layout.txt"
 mapfile -t candidates < <(tr -d "'" < "$work/layout.txt" | grep -E '/system\.(sfs|img|efs)$' || true)
@@ -23,14 +23,7 @@ img="$work/root/system.img"
 [[ -f "$img" ]] || { echo 'Unsupported system.sfs layout'; exit 1; }
 fs_type=$(blkid -p -s TYPE -o value "$img")
 echo "Detected system filesystem: $fs_type"
-if [[ "$fs_type" != ext4 ]]; then
-  echo "Unsupported filesystem for safe in-place editing: $fs_type"
-  file "$img"
-  if [[ "$fs_type" == erofs ]] && command -v dump.erofs >/dev/null; then
-    dump.erofs -s "$img"
-  fi
-  exit 1
-fi
+[[ "$fs_type" == ext4 || "$fs_type" == erofs ]] || { echo "Unsupported filesystem: $fs_type"; exit 1; }
 # Refuse AVB footer or vbmeta-bearing images; never disable verified boot.
 python3 - "$img" <<'PY'
 import sys
@@ -39,18 +32,33 @@ with open(sys.argv[1], 'rb') as f:
     if f.read(4)==b'AVBf':
         raise SystemExit('AVB protected image: unsupported')
 PY
-if xorriso -indev "$src" -find / -name '*vbmeta*' -exec echo -- 2>/dev/null | grep -qi vbmeta; then
+if grep -qi vbmeta "$work/layout.txt"; then
   echo 'vbmeta present: unsupported'; exit 1
 fi
-e2fsck -fn "$img"
-# Add a project metadata file without changing existing system properties.
-dir=/etc
-if debugfs -R 'stat /system/etc' "$img" 2>/dev/null | grep -q 'Type: directory'; then dir=/system/etc; fi
-debugfs -R "stat $dir" "$img" 2>/dev/null | grep -q 'Type: directory'
 printf 'QuantumXOS Android Edition\nDevelopment preview\n' > "$work/quantum-release"
-debugfs -w -R "write $work/quantum-release $dir/quantum-release" "$img"
-debugfs -R "cat $dir/quantum-release" "$img" 2>/dev/null | cmp - "$work/quantum-release"
-e2fsck -fn "$img"
+if [[ "$fs_type" == erofs ]]; then
+  command -v mkfs.erofs
+  command -v fsck.erofs
+  sudo fsck.erofs "$img"
+  sudo fsck.erofs --extract="$work/erofs-root" "$img"
+  dir="$work/erofs-root/etc"
+  if [[ -d "$work/erofs-root/system/etc" ]]; then dir="$work/erofs-root/system/etc"; fi
+  [[ -d "$dir" && ! -L "$dir" && ! -e "$dir/quantum-release" ]]
+  sudo install -o 0 -g 0 -m 0644 "$work/quantum-release" "$dir/quantum-release"
+  sudo mkfs.erofs -zlz4hc "$work/new.erofs" "$work/erofs-root"
+  sudo fsck.erofs "$work/new.erofs"
+  sudo fsck.erofs --extract="$work/verify-root" "$work/new.erofs"
+  sudo cmp "$work/quantum-release" "$work/verify-root/${dir#"$work/erofs-root/"}/quantum-release"
+  sudo mv "$work/new.erofs" "$img"
+else
+  e2fsck -fn "$img"
+  dir=/etc
+  if debugfs -R 'stat /system/etc' "$img" 2>/dev/null | grep -q 'Type: directory'; then dir=/system/etc; fi
+  debugfs -R "stat $dir" "$img" 2>/dev/null | grep -q 'Type: directory'
+  debugfs -w -R "write $work/quantum-release $dir/quantum-release" "$img"
+  debugfs -R "cat $dir/quantum-release" "$img" 2>/dev/null | cmp - "$work/quantum-release"
+  e2fsck -fn "$img"
+fi
 replacement="$img"
 if [[ "$system_path" == *.sfs ]]; then
   mksquashfs "$work/root" "$work/new.sfs" -noappend -comp xz -processors 2
