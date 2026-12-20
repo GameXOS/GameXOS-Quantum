@@ -1,0 +1,19 @@
+package org.gamexos.probe;
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.Build;
+import android.content.Intent;
+import android.widget.*;
+import org.json.JSONObject;
+import java.io.*;
+import java.util.concurrent.*;
+
+public class MainActivity extends Activity {
+ String report=""; TextView output; Button scan,save;
+ static final String[][] COMMANDS={
+ {"cpu","cat /proc/cpuinfo"},{"memory","cat /proc/meminfo"},{"kernel","uname -a"},{"partitions","cat /proc/partitions"},{"modules","cat /proc/modules"},{"selinux","getenforce"},{"boot","getprop ro.boot.slot_suffix; getprop ro.boot.verifiedbootstate; getprop ro.boot.flash.locked"},{"display","wm size; wm density; dumpsys display | grep -E 'supportedModes|refreshRate' | head -80"},{"gpu","ls -l /sys/class/kgsl /sys/class/drm /sys/class/misc/mali0"},{"thermal","for p in /sys/class/thermal/thermal_zone*; do cat \"$p/type\" \"$p/temp\"; done"},{"input","cat /proc/bus/input/devices"},{"usb","ls /sys/bus/usb/devices"},{"drivers","ls /sys/bus/platform/drivers; ls /sys/bus/pci/drivers"},{"device_tree","ls /proc/device-tree; cat /proc/device-tree/compatible | tr '\\000' '\\n'"},{"network_hardware","ls /sys/class/net; ls /sys/bus/sdio/devices"},{"zram","cat /sys/block/zram0/disksize"}};
+ @Override public void onCreate(Bundle b){super.onCreate(b); LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,40,24,24);scan=new Button(this);scan.setText("Run read-only root probe");save=new Button(this);save.setText("Export JSON");save.setEnabled(false);output=new TextView(this);output.setText("Root permission is optional. No system writes or network access.");ScrollView s=new ScrollView(this);s.addView(output);l.addView(scan);l.addView(save);l.addView(s,new LinearLayout.LayoutParams(-1,0,1));setContentView(l);scan.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle("Root scan").setMessage("Allow read-only hardware diagnostics? Review the report before sharing.").setNegativeButton("Cancel",null).setPositiveButton("Scan",(d,w)->start()).show());save.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"quantum-probe.json");startActivityForResult(i,1);});}
+ String run(String cmd,boolean root){Process p=null;ExecutorService pool=Executors.newSingleThreadExecutor();try{p=new ProcessBuilder(root?"su":"sh","-c",cmd).redirectErrorStream(true).start();final Process child=p;Future<String> f=pool.submit(()->{ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;try(InputStream in=child.getInputStream()){while((n=in.read(buf))!=-1){int keep=Math.min(n,65536-out.size());if(keep>0)out.write(buf,0,keep);}}return out.toString("UTF-8");});String data=f.get(12,TimeUnit.SECONDS);return "exit="+p.waitFor()+"\n"+data;}catch(Exception e){return "Unavailable: "+e.getClass().getSimpleName();}finally{if(p!=null)p.destroy();pool.shutdownNow();}}
+ void start(){scan.setEnabled(false);save.setEnabled(false);output.setText("Scanning...");new Thread(()->{try{JSONObject j=new JSONObject();j.put("model",Build.MODEL);j.put("device",Build.DEVICE);j.put("android",Build.VERSION.RELEASE);boolean root=run("id -u",true).trim().equals("exit=0\n0");j.put("root",root);for(String[] c:COMMANDS)j.put(c[0],run(c[1],root));report=j.toString(2);}catch(Exception e){report="Scan failed: "+e;}runOnUiThread(()->{output.setText(report);scan.setEnabled(true);save.setEnabled(report.startsWith("{"));});}).start();}
+ @Override protected void onActivityResult(int r,int c,Intent data){super.onActivityResult(r,c,data);if(r==1&&c==RESULT_OK&&data!=null){try(OutputStream o=getContentResolver().openOutputStream(data.getData())){o.write(report.getBytes("UTF-8"));Toast.makeText(this,"Saved",0).show();}catch(Exception e){Toast.makeText(this,"Export failed",1).show();}}}
+}
