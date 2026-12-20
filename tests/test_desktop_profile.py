@@ -111,3 +111,19 @@ class DesktopProfileTest(unittest.TestCase):
                 self.assertEqual(calls.call_args.args[0][-1], "reconfigure")
                 self.assertIn("Settings saved", stderr.getvalue())
                 self.assertIn("profile activation not verified", stderr.getvalue())
+
+    def test_interrupted_status_read_reports_key_and_incomplete_status(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+
+        for error in (subprocess.TimeoutExpired("kwreadconfig6", 10), OSError("read failed")):
+            with self.subTest(error=error):
+                stderr, stdout = StringIO(), StringIO()
+                results = [subprocess.CompletedProcess([], 0, "true", ""), error]
+                with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr), redirect_stdout(stdout):
+                    self.assertEqual(profile.main(), 1)
+                self.assertEqual(calls.call_count, 2)
+                self.assertIn("blurEnabled: true", stdout.getvalue())
+                self.assertIn("contrastEnabled", stderr.getvalue())
+                self.assertIn("status incomplete", stderr.getvalue())
+                self.assertTrue(all(call.args[0][0] == "kwreadconfig6" for call in calls.call_args_list))
