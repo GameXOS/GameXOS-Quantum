@@ -110,3 +110,14 @@ class SchedulerTest(unittest.TestCase):
                     self.assertIsNone(report(root)["load"])
             path.write_text("0 0 0 1/2 123\n")
             self.assertEqual(report(root)["load"]["tasks"], 2)
+
+    def test_task_count_ascii_format(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "loadavg"
+            for counts in ("+1/2", "1/+2", "1/2_0", "١/2", "1/２", "1/2/3"):
+                with self.subTest(counts=counts):
+                    path.write_text(f"0 0 0 {counts} 123")
+                    self.assertIsNone(report(root)["load"])
+            path.write_text("0 0 0 1/20 123")
+            self.assertEqual(report(root)["load"]["tasks"], 20)
