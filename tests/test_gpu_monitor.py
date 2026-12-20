@@ -151,3 +151,20 @@ class GpuMonitorTest(unittest.TestCase):
                     path.write_text(value + "\n")
                     self.assertNotIn(key + ":", self.monitor(tmp))
                 path.unlink()
+
+    def test_pcie_link_speed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            for key in ("current_link_speed", "max_link_speed"):
+                path = device / key
+                self.assertNotIn(key + ":", self.monitor(tmp))
+                for rate in ("2.5", "5.0", "8.0", "16.0", "32.0", "64.0", "128.0"):
+                    value = rate + " GT/s PCIe"
+                    path.write_text(value + "\n")
+                    self.assertIn(key + ": " + value + "\n", self.monitor(tmp))
+                    self.assertEqual(path.read_text(), value + "\n")
+                for value in ("", "Unknown", "0 GT/s PCIe", "8.0 GB/s", "8.0 GT/s PCIe\nextra"):
+                    path.write_text(value + "\n")
+                    self.assertNotIn(key + ":", self.monitor(tmp))
+                path.unlink()
