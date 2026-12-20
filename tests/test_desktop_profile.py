@@ -352,3 +352,31 @@ class DesktopProfileTest(unittest.TestCase):
                 self.assertIn("read failed (exit 7): no diagnostic output", stderr.getvalue())
                 self.assertEqual(calls.call_count, 6)
                 self.assertNotIn("reconfigure", [call.args[0][-1] for call in calls.call_args_list])
+
+    def test_check_preset_is_read_only_and_detects_mismatch(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        for name in ("high", "ultra", "extreme"):
+            for mismatch in (False, True):
+                with self.subTest(name=name, mismatch=mismatch):
+                    values = ["true" if settings[name] else "false"
+                              for settings in profile.EFFECTS.values()]
+                    if mismatch:
+                        values[0] = "system default"
+                    stdout = StringIO()
+                    results = [subprocess.CompletedProcess([], 0, value, "") for value in values]
+                    with patch("sys.argv", [str(BIN), name, "--check"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6") as which, patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stdout(stdout):
+                        self.assertEqual(profile.main(), int(mismatch))
+                    which.assert_called_once_with("kwreadconfig6")
+                    self.assertEqual(calls.call_count, len(profile.EFFECTS))
+                    self.assertTrue(all(call.args[0][0] == "kwreadconfig6" for call in calls.call_args_list))
+                    self.assertIn("Preset mismatch: blurEnabled" if mismatch else f"Configured settings match {name}.", stdout.getvalue())
+
+    def test_check_rejects_conflicting_arguments(self):
+        for args in (["status", "--check"], ["high", "--check", "--preview"]):
+            with patch("sys.argv", [str(BIN), *args]), patch.object(profile.subprocess, "run") as calls:
+                with self.assertRaises(SystemExit) as error:
+                    profile.main()
+                self.assertEqual(error.exception.code, 2)
+                calls.assert_not_called()
