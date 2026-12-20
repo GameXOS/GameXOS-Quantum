@@ -125,3 +125,12 @@ class DisplayTest(unittest.TestCase):
         result = tool["recommend"](dict(outputs=[screen]))
         self.assertIn("up to 60 Hz", result)
         self.assertNotIn("144", result)
+
+    def test_absent_mode_id_does_not_abort_queries(self):
+        size = dict(width=1920, height=1080)
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      modes=[dict(size=size, refreshRate=144),
+                             dict(id=1, size=size, refreshRate=60)])
+        data = dict(outputs=[screen])
+        self.assertIn("60*, 144 Hz", tool["modes"](data))
+        self.assertIn("up to 60 Hz", tool["recommend"](data))
