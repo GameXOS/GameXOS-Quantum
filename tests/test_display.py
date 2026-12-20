@@ -70,12 +70,20 @@ class DisplayTest(unittest.TestCase):
             self.assertEqual(tool["main"](), 1)
             query.assert_called_once_with(["kscreen-doctor", "-j"], timeout=10)
 
-    def test_overflowing_mode_dimensions_return_failure(self):
-        raw = b'{"outputs":[{"name":"DP-1","connected":true,"enabled":true,"modes":[{"id":1,"size":{"width":1e999,"height":1080},"refreshRate":60}]}]}'
-        with patch("sys.argv", ["quantum-display", "modes"]), patch(
-                "subprocess.check_output", return_value=raw), patch("sys.stderr") as stderr:
-            self.assertEqual(tool["main"](), 1)
-            self.assertIn("Invalid KScreen response", str(stderr.write.call_args_list))
+    def test_malformed_mode_dimensions_do_not_hide_valid_modes(self):
+        size = dict(width=1920, height=1080)
+        for invalid in (None, {}, dict(width=True, height=1080),
+                        dict(width=1920.5, height=1080),
+                        dict(width="1920", height=1080),
+                        dict(width=float("inf"), height=1080)):
+            with self.subTest(invalid=invalid):
+                screen = dict(name="DP-1", connected=True, enabled=True,
+                              currentModeId="1", modes=[
+                                  dict(id=1, size=size, refreshRate=60),
+                                  dict(id=2, size=invalid, refreshRate=240),
+                                  dict(id=3, refreshRate=360),
+                                  dict(id=4, size=size, refreshRate=144)])
+                self.assertIn("60*, 144 Hz", tool["modes"](dict(outputs=[screen])))
 
     def test_status_timeout(self):
         with patch("sys.argv", ["quantum-display", "status"]), patch(
