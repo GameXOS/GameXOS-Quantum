@@ -205,3 +205,31 @@ class DesktopProfileTest(unittest.TestCase):
         with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: None if tool == "kwreadconfig6" else "/usr/bin/" + tool), patch.object(profile.subprocess, "run") as calls:
             self.assertEqual(profile.main(), 1)
         calls.assert_not_called()
+
+    def test_preview_never_accesses_kde_or_writes_settings(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        for name, values in (
+            ("high", ("true", "true", "false", "false")),
+            ("ultra", ("true", "true", "true", "false")),
+            ("extreme", ("true", "true", "true", "true")),
+        ):
+            with self.subTest(name=name):
+                stdout = StringIO()
+                with patch("sys.argv", [str(BIN), name, "--preview"]), patch.object(profile.shutil, "which") as which, patch.object(profile.subprocess, "run") as calls, redirect_stdout(stdout):
+                    self.assertEqual(profile.main(), 0)
+                which.assert_not_called()
+                calls.assert_not_called()
+                self.assertIn("no changes", stdout.getvalue())
+                self.assertEqual(stdout.getvalue().splitlines()[1:], [
+                    f"{key}: {value}" for key, value in zip(
+                        ("blurEnabled", "contrastEnabled", "translucencyEnabled", "wobblyWindowsEnabled"), values)
+                ])
+
+    def test_preview_rejects_status(self):
+        with patch("sys.argv", [str(BIN), "status", "--preview"]), patch.object(profile.subprocess, "run") as calls:
+            with self.assertRaises(SystemExit) as error:
+                profile.main()
+        self.assertEqual(error.exception.code, 2)
+        calls.assert_not_called()
