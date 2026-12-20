@@ -233,3 +233,21 @@ class DesktopProfileTest(unittest.TestCase):
                 profile.main()
         self.assertEqual(error.exception.code, 2)
         calls.assert_not_called()
+
+    def test_readback_diagnostics_distinguish_mismatch_and_command_failure(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        for failure, expected in (
+            (subprocess.CompletedProcess([], 0, "false", ""), "observed false"),
+            (subprocess.CompletedProcess([], 0, "", ""), "observed <empty>"),
+            (subprocess.CompletedProcess([], 7, "", "read failed"), "read failed (exit 7): read failed"),
+        ):
+            with self.subTest(failure=failure):
+                stderr = StringIO()
+                results = [subprocess.CompletedProcess([], 0)] * 5 + [failure]
+                with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
+                    self.assertEqual(profile.main(), failure.returncode or 1)
+                self.assertIn(expected, stderr.getvalue())
+                self.assertEqual(calls.call_count, 6)
+                self.assertNotIn("reconfigure", [call.args[0][-1] for call in calls.call_args_list])
