@@ -104,7 +104,26 @@ if [[ "$system_path" == *.sfs ]]; then
   mksquashfs "$work/root" "$work/new.sfs" -noappend -comp xz -processors 2
   replacement="$work/new.sfs"
 fi
-xorriso -indev "$src" -outdev "$out" -map "$replacement" "$system_path" -boot_image any replay
+# Build a fresh hybrid layout instead of replaying overlapping GPT entries.
+xorriso -indev "$src" -report_el_torito plain
+xorriso -indev "$src" -report_system_area plain
+tree="$work/iso-tree"
+xorriso -osirrox on -indev "$src" -extract / "$tree"
+test -f "$tree/boot/grub/i386-pc/eltorito.img"
+test -f "$tree/efi.img"
+dd if="$src" of="$work/grub-mbr.bin" bs=512 count=1 status=none
+cp "$replacement" "$tree$system_path"
+xorriso -as mkisofs -R -J -V BLISS_26338 \
+  -o "$out" --grub2-mbr "$work/grub-mbr.bin" \
+  -partition_offset 16 -append_partition 2 0xef "$tree/efi.img" \
+  -appended_part_as_gpt -iso_mbr_part_type 0x00 \
+  -c boot/grub/quantum-boot.cat -b boot/grub/i386-pc/eltorito.img \
+  -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
+  -eltorito-alt-boot -e '--interval:appended_partition_2:all::' -no-emul-boot "$tree"
 xorriso -indev "$out" -report_el_torito plain | tee "$out.boot.txt"
-grep -q 'El Torito boot img' "$out.boot.txt"
+grep -E 'El Torito boot img.*BIOS' "$out.boot.txt"
+grep -E 'El Torito boot img.*UEFI' "$out.boot.txt"
+xorriso -indev "$out" -report_system_area plain
+xorriso -osirrox on -indev "$out" -extract "$system_path" "$work/output-system"
+cmp "$replacement" "$work/output-system"
 sha256sum "$out" > "$out.sha256"
