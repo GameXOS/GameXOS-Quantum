@@ -315,3 +315,21 @@ class GpuMonitorTest(unittest.TestCase):
             for name in tuple(values)[3:]:
                 self.assertNotIn(name, output)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
+
+    def test_energy_counters_are_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sensor = Path(tmp) / "card0/device/hwmon/hwmon0"
+            sensor.mkdir(parents=True)
+            values = {"energy1_input": "0", "energy2_input": "18446744073709551615",
+                      "energy3_input": "-1", "energy4_input": "1.5",
+                      "energy5bad_input": "42", "energy6_input": "1\n2",
+                      "energy7_input": ""}
+            for name, value in values.items():
+                (sensor / name).write_text(value + "\n")
+            before = {p: p.read_bytes() for p in sensor.iterdir()}
+            output = self.monitor(tmp)
+            for name in ("energy1_input", "energy2_input"):
+                self.assertIn(f"hwmon0/{name}: {values[name]} uJ\n", output)
+            for name in tuple(values)[2:]:
+                self.assertNotIn(name, output)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
