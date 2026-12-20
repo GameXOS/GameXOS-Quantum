@@ -1,0 +1,3 @@
+# QuantumXOS Setup
+
+The custom welcome screen lists detected disks without writing to them. It launches the Debian-configured Calamares installer only from a live desktop session after confirmation. Select the actual target and partitioning method inside Calamares; the welcome screen does not pass a target or preselect a disk. Review the final partition summary and back up data before confirming. The existing Debian Installer remains available. Calamares package availability, privilege launch, installation and boot of the installed system require CI and VM validation. This is not a custom partitioning engine.
