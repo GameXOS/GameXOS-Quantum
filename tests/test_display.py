@@ -237,3 +237,20 @@ class DisplayTest(unittest.TestCase):
             with self.subTest(action=action), patch("sys.argv", ["quantum-display", action]), patch(
                     "subprocess.check_output", return_value=b'{"outputs": {}}'), patch("sys.stderr"):
                 self.assertEqual(tool["main"](), 1)
+
+    def test_malformed_connection_and_enabled_flags(self):
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      vrrPolicy=2, modes=[dict(id=1, size=dict(width=1920, height=1080),
+                                               refreshRate=144)])
+        for invalid in ("false", "true", 1, [], {}, None):
+            with self.subTest(invalid=invalid):
+                data = dict(outputs=[dict(screen, connected=invalid)])
+                self.assertIn("No connected", tool["modes"](data))
+                self.assertIn("No connected", tool["vrr"](data))
+                self.assertIn("No eligible", tool["recommend"](data))
+                data = dict(outputs=[dict(screen, enabled=invalid)])
+                self.assertIn("DP-1 (disabled)", tool["modes"](data))
+                self.assertNotIn("144*", tool["modes"](data))
+                self.assertIn("No eligible", tool["recommend"](data))
+        self.assertIn("144* Hz", tool["modes"](dict(outputs=[screen])))
+        self.assertIn("up to 144 Hz", tool["recommend"](dict(outputs=[screen])))
