@@ -83,3 +83,20 @@ class GpuMonitorTest(unittest.TestCase):
                 self.assertNotIn("runtime_status:", self.monitor(tmp))
             status.unlink()
             self.assertNotIn("runtime_status:", self.monitor(tmp))
+
+    def test_pci_identifiers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            device = Path(tmp) / "card0/device"
+            device.mkdir(parents=True)
+            (device / "vendor").write_text("0x8086\n")
+            (device / "device").write_text("0xABcd\n")
+            output = self.monitor(tmp)
+            self.assertIn("vendor: 0x8086", output)
+            self.assertIn("device: 0xABcd", output)
+            for invalid in ("", "unknown", "0x123", "0x12345", "0xGGGG",
+                            "0x1234\n0x5678"):
+                for key in ("vendor", "device"):
+                    (device / key).write_text(invalid + "\n")
+                output = self.monitor(tmp)
+                self.assertNotIn("vendor:", output)
+                self.assertNotIn("device:", output)
