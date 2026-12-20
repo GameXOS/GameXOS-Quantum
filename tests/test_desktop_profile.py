@@ -268,3 +268,20 @@ class DesktopProfileTest(unittest.TestCase):
                 self.assertIn("exit 7", stderr.getvalue())
                 self.assertIn(diagnostic or "no diagnostic output", stderr.getvalue())
                 self.assertIn("profile activation not verified", stderr.getvalue())
+
+    def test_preflight_failure_reports_diagnostic_without_writes(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        for name in ("high", "ultra", "extreme"):
+            for diagnostic in ("service unavailable", ""):
+                with self.subTest(name=name, diagnostic=diagnostic):
+                    stderr = StringIO()
+                    failure = subprocess.CompletedProcess([], 7, "", diagnostic)
+                    with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", return_value=failure) as calls, redirect_stderr(stderr):
+                        self.assertEqual(profile.main(), 7)
+                    self.assertEqual(calls.call_count, 1)
+                    self.assertEqual(calls.call_args.args[0][-1], "org.freedesktop.DBus.Peer.Ping")
+                    self.assertIn("exit 7", stderr.getvalue())
+                    self.assertIn(diagnostic or "no diagnostic output", stderr.getvalue())
+                    self.assertIn("no settings changed", stderr.getvalue())
