@@ -59,6 +59,9 @@ def main():
     if not qdbus:
         print("KWin reload tool unavailable; no settings changed.", file=sys.stderr)
         return 1
+    if not shutil.which("kwreadconfig6"):
+        print("KDE readback tool unavailable; no settings changed.", file=sys.stderr)
+        return 1
     # Verify the compositor is reachable before changing persistent settings.
     try:
         probe = subprocess.run([qdbus, "org.kde.KWin", "/KWin",
@@ -84,6 +87,22 @@ def main():
             print(f"Cannot write {key}; settings may be partially saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
             return result.returncode
+    # KConfig can reject or override writes (for example, immutable settings).
+    for key, profiles in EFFECTS.items():
+        expected = "true" if profiles[args.profile] else "false"
+        try:
+            readback = subprocess.run(
+                ["kwreadconfig6", "--file", "kwinrc", "--group", "Plugins",
+                 "--key", key, "--default", "system default"],
+                text=True, capture_output=True, check=False, timeout=10)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            print(f"Cannot verify {key}: {exc}; settings may be saved. "
+                  "KWin reload skipped; profile activation not verified.", file=sys.stderr)
+            return 1
+        if readback.returncode or readback.stdout.strip().lower() != expected:
+            print(f"Cannot verify {key}: expected {expected}; settings may be saved. "
+                  "KWin reload skipped; profile activation not verified.", file=sys.stderr)
+            return readback.returncode or 1
     try:
         reload = subprocess.run([qdbus, "org.kde.KWin", "/KWin", "reconfigure"],
                                 text=True, capture_output=True, check=False, timeout=10)
