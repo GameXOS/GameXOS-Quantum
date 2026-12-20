@@ -35,6 +35,11 @@ def main():
             print(f"{key}: {value.stdout.strip() or 'system default'}")
         return 0
 
+    # Never write root-owned desktop settings from a privileged invocation.
+    if os.geteuid() == 0:
+        print("Run this command as the Plasma desktop user, not root.", file=sys.stderr)
+        return 1
+
     if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and not (Path("/run/user") / str(os.getuid()) / "bus").exists():
         print("No active user session bus. Sign in to Plasma, then retry.", file=sys.stderr)
         return 1
