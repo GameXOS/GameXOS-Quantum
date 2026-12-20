@@ -24,7 +24,7 @@ def modes(data):
             if min(key) <= 0 or not math.isfinite(hz) or hz <= 0:
                 continue
             rates = groups.setdefault(key, {})
-            rates[hz] = rates.get(hz, False) or (current is not None and mode["id"] is not None and str(mode["id"]) == current)
+            rates[hz] = rates.get(hz, False) or (current is not None and mode.get("id") is not None and str(mode["id"]) == current)
         lines.append(f"{name} ({'enabled' if enabled else 'disabled'})")
         for (w, h), rates in sorted(groups.items(), reverse=True):
             values = [f"{hz:g}{'*' if active else ''}" for hz, active in sorted(rates.items())]
@@ -57,7 +57,7 @@ def recommend(data):
         available = output.get("modes", [])
         current_id = output.get("currentModeId")
         current = next((m for m in available if current_id is not None and
-                        m["id"] is not None and str(m["id"]) == str(current_id)), None)
+                        m.get("id") is not None and str(m["id"]) == str(current_id)), None)
         if current is None:
             lines.append(f"{name}: current mode unknown; no recommendation")
             continue
