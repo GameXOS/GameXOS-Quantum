@@ -21,7 +21,7 @@ class DesktopProfileTest(unittest.TestCase):
             self.assertEqual(kwargs.get("timeout"), 10)
             return subprocess.CompletedProcess(command, reload_code if command[-1] == "reconfigure" else 0, "", "")
 
-        with patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=which), patch.object(profile.subprocess, "run", side_effect=run) as calls:
+        with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), name]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=which), patch.object(profile.subprocess, "run", side_effect=run) as calls:
             result = profile.main()
         return result, [call.args[0] for call in calls.call_args_list]
 
@@ -62,3 +62,8 @@ class DesktopProfileTest(unittest.TestCase):
         with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", return_value=subprocess.CompletedProcess([], 7, "", "read failed")) as calls:
             self.assertEqual(profile.main(), 7)
         self.assertEqual(calls.call_count, 1)
+
+    def test_root_cannot_modify_desktop_profile(self):
+        with patch("sys.argv", [str(BIN), "extreme"]), patch.object(profile.os, "geteuid", return_value=0), patch.object(profile.shutil, "which", return_value="/usr/bin/kwriteconfig6"), patch.object(profile.subprocess, "run") as calls:
+            self.assertEqual(profile.main(), 1)
+        calls.assert_not_called()
