@@ -27,7 +27,11 @@ def active_plasma(run=command):
                 or properties.get('Class') != 'user' or properties.get('Type') not in ('x11', 'wayland')
                 or not uid.isdecimal() or int(uid) == 0):
             continue
-        processes = set(run('ps', '-u', uid, '-o', 'comm=').split())
+        try:
+            processes = set(run('ps', '-u', uid, '-o', 'comm=').split())
+        except subprocess.CalledProcessError as exc:
+            session_error = exc
+            continue
         compositor = 'kwin_wayland' if properties['Type'] == 'wayland' else 'kwin_x11'
         if {'plasmashell', compositor} <= processes:
             return True

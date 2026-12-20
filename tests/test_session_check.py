@@ -55,3 +55,25 @@ class SessionTests(unittest.TestCase):
             raise subprocess.CalledProcessError(1, args)
         with self.assertRaises(subprocess.CalledProcessError):
             module.active_plasma(run)
+
+    def test_failed_process_query_does_not_hide_ready_session(self):
+        def run(*args):
+            if args[0] == 'ps':
+                if args[2] == '1000':
+                    raise subprocess.CalledProcessError(1, args)
+                return 'plasmashell\nkwin_wayland\n'
+            if args[1] == 'list-sessions':
+                return '1 1000 live seat0 tty1\n2 1001 live seat1 tty2\n'
+            uid = '1000' if args[2] == '1' else '1001'
+            return 'Active=yes\nRemote=no\nClass=user\nType=wayland\nUser=' + uid
+        self.assertTrue(module.active_plasma(run))
+
+    def test_failed_process_query_is_not_silently_ignored(self):
+        def run(*args):
+            if args[0] == 'ps':
+                raise subprocess.CalledProcessError(1, args)
+            if args[1] == 'list-sessions':
+                return '1 1000 live seat0 tty1\n'
+            return 'Active=yes\nRemote=no\nClass=user\nType=wayland\nUser=1000'
+        with self.assertRaises(subprocess.CalledProcessError):
+            module.active_plasma(run)
