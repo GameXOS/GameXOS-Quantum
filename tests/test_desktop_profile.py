@@ -163,7 +163,7 @@ class DesktopProfileTest(unittest.TestCase):
         self.assertIn("status incomplete", stderr.getvalue())
 
     def test_unreachable_kwin_never_writes(self):
-        for failure in (subprocess.CompletedProcess([], 7), OSError("bus unavailable"),
+        for failure in (subprocess.CompletedProcess([], 7, "", ""), OSError("bus unavailable"),
                         subprocess.TimeoutExpired("qdbus6", 10)):
             with self.subTest(failure=failure):
                 with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=[failure]) as calls:
