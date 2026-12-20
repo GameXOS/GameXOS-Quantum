@@ -34,6 +34,13 @@ case "${1:-status}" in
       printf '  pci_address: %s\n' "${target##*/}";;
     esac
    fi
+   # Report runtime PM accounting in milliseconds (read-only).
+   for key in runtime_active_time runtime_suspended_time; do
+    [ -r "$card/device/power/$key" ] || continue
+    value=$(cat "$card/device/power/$key" 2>/dev/null) || continue
+    case "$value" in ''|*[!0-9]*) continue;; esac
+    printf '  %s: %s ms\n' "$key" "$value"
+   done
    # Read runtime PM state without changing power policy.
    if [ -r "$card/device/power/runtime_status" ]; then
     state=$(cat "$card/device/power/runtime_status" 2>/dev/null) || state=
