@@ -134,3 +134,11 @@ class DisplayTest(unittest.TestCase):
         data = dict(outputs=[screen])
         self.assertIn("60*, 144 Hz", tool["modes"](data))
         self.assertIn("up to 60 Hz", tool["recommend"](data))
+
+    def test_vrr_unknown_policy_is_not_a_known_policy(self):
+        outputs = [dict(name="DP-1", connected=True, vrrPolicy=99),
+                   dict(name="DP-2", connected=True, vrrPolicy="Always")]
+        result = tool["vrr"](dict(outputs=outputs))
+        self.assertIn("DP-1: VRR policy unknown (99)", result)
+        self.assertIn("DP-2: VRR policy not reported", result)
+        self.assertNotIn("VRR policy Always", result)
