@@ -38,10 +38,9 @@ def modes(data):
         current = mode_id(current_id) if enabled else None
         groups = {}
         for mode in output.get("modes", []):
-            size = mode["size"]
-            key = (int(size["width"]), int(size["height"]))
+            key = resolution(mode.get("size"))
             hz = refresh_rate(mode.get("refreshRate"))
-            if min(key) <= 0 or hz is None:
+            if key is None or hz is None:
                 continue
             rates = groups.setdefault(key, {})
             rates[hz] = rates.get(hz, False) or (current is not None and mode_id(mode.get("id")) == current)
