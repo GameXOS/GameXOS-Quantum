@@ -221,3 +221,19 @@ class DisplayTest(unittest.TestCase):
                 screen["modes"] = invalid
                 self.assertIn("No modes reported", tool["modes"](data))
                 self.assertIn("current mode unknown", tool["recommend"](data))
+
+    def test_malformed_connectors_do_not_hide_valid_displays(self):
+        screen = dict(name="DP-1", connected=True, enabled=True, currentModeId="1",
+                      vrrPolicy=2, modes=[dict(id=1, size=dict(width=1920, height=1080),
+                                               refreshRate=144)])
+        data = dict(outputs=[None, 7, "bad", dict(connected=True),
+                             dict(name="", connected=True), screen])
+        self.assertIn("144* Hz", tool["modes"](data))
+        self.assertIn("up to 144 Hz", tool["recommend"](data))
+        self.assertIn("DP-1: VRR policy Automatic", tool["vrr"](data))
+
+    def test_invalid_output_container_returns_failure(self):
+        for action in ("modes", "recommend", "vrr"):
+            with self.subTest(action=action), patch("sys.argv", ["quantum-display", action]), patch(
+                    "subprocess.check_output", return_value=b'{"outputs": {}}'), patch("sys.stderr"):
+                self.assertEqual(tool["main"](), 1)
