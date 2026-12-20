@@ -2,6 +2,7 @@ import importlib.machinery
 import importlib.util
 from pathlib import Path
 import unittest
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 PATH = ROOT / 'config/includes.chroot/usr/local/bin/quantum-session-check'
@@ -35,3 +36,22 @@ class SessionTests(unittest.TestCase):
 
     def test_missing_compositor(self):
         self.assertFalse(self.check('Active=yes\nRemote=no\nClass=user\nType=wayland\nUser=1000', 'plasmashell'))
+
+    def test_disappearing_session_does_not_hide_ready_session(self):
+        def run(*args):
+            if args[1] == 'list-sessions':
+                return '1 1000 live seat0 tty1\n2 1000 live seat0 tty2\n'
+            if args[1] == 'show-session':
+                if args[2] == '1':
+                    raise subprocess.CalledProcessError(1, args)
+                return 'Active=yes\nRemote=no\nClass=user\nType=wayland\nUser=1000'
+            return 'plasmashell\nkwin_wayland\n'
+        self.assertTrue(module.active_plasma(run))
+
+    def test_failed_session_query_is_not_silently_ignored(self):
+        def run(*args):
+            if args[1] == 'list-sessions':
+                return '1 1000 live seat0 tty1\n'
+            raise subprocess.CalledProcessError(1, args)
+        with self.assertRaises(subprocess.CalledProcessError):
+            module.active_plasma(run)

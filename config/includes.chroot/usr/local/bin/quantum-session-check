@@ -9,14 +9,19 @@ def command(*args):
 
 
 def active_plasma(run=command):
+    session_error = None
     for row in run('loginctl', 'list-sessions', '--no-legend', '--no-pager').splitlines():
         fields = row.split()
         if not fields:
             continue
-        properties = dict(line.split('=', 1) for line in run(
-            'loginctl', 'show-session', fields[0], '--no-pager',
-            '-p', 'Active', '-p', 'Remote', '-p', 'Type', '-p', 'Class', '-p', 'User'
-        ).splitlines() if '=' in line)
+        try:
+            properties = dict(line.split('=', 1) for line in run(
+                'loginctl', 'show-session', fields[0], '--no-pager',
+                '-p', 'Active', '-p', 'Remote', '-p', 'Type', '-p', 'Class', '-p', 'User'
+            ).splitlines() if '=' in line)
+        except subprocess.CalledProcessError as exc:
+            session_error = exc
+            continue
         uid = properties.get('User', '')
         if (properties.get('Active') != 'yes' or properties.get('Remote') != 'no'
                 or properties.get('Class') != 'user' or properties.get('Type') not in ('x11', 'wayland')
@@ -26,6 +31,8 @@ def active_plasma(run=command):
         compositor = 'kwin_wayland' if properties['Type'] == 'wayland' else 'kwin_x11'
         if {'plasmashell', compositor} <= processes:
             return True
+    if session_error is not None:
+        raise session_error
     return False
 
 
