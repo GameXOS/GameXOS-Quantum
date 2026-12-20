@@ -85,3 +85,16 @@ class SchedulerTest(unittest.TestCase):
                 with self.subTest(categories=categories):
                     path.write_text("\n".join(kind + counters for kind in categories))
                     self.assertEqual(set(report(root)["cpu_pressure"]), set(categories))
+
+    def test_task_count_bounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "loadavg"
+            for counts in ("0/0", "2/1", "-1/2", "0/-1"):
+                with self.subTest(counts=counts):
+                    path.write_text(f"0 0 0 {counts} 123\n")
+                    self.assertIsNone(report(root)["load"])
+            for counts in ("0/1", "1/1"):
+                with self.subTest(counts=counts):
+                    path.write_text(f"0 0 0 {counts} 123\n")
+                    self.assertEqual(report(root)["load"]["tasks"], 1)
