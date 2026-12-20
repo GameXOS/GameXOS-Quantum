@@ -70,3 +70,18 @@ class SchedulerTest(unittest.TestCase):
                     self.assertIsNone(report(root)["cpu_pressure"])
             path.write_text(line + "\n" + line.replace("some", "full"))
             self.assertEqual(set(report(root)["cpu_pressure"]), {"some", "full"})
+
+    def test_pressure_category_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pressure").mkdir()
+            path = root / "pressure/cpu"
+            counters = " avg10=0 avg60=0 avg300=0 total=1"
+            for categories in (("full",), ("other",), ("some", "other")):
+                with self.subTest(categories=categories):
+                    path.write_text("\n".join(kind + counters for kind in categories))
+                    self.assertIsNone(report(root)["cpu_pressure"])
+            for categories in (("some",), ("some", "full")):
+                with self.subTest(categories=categories):
+                    path.write_text("\n".join(kind + counters for kind in categories))
+                    self.assertEqual(set(report(root)["cpu_pressure"]), set(categories))
