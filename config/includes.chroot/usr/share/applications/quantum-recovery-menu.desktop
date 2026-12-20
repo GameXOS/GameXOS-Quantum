@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=QuantumXOS Recovery Mode
+Exec=/usr/bin/python3 /usr/local/lib/quantum-recovery-menu.py
+Icon=system-help
+Terminal=true
+Categories=System;
