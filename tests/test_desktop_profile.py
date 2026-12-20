@@ -304,3 +304,24 @@ class DesktopProfileTest(unittest.TestCase):
                     self.assertIn("contrastEnabled (exit 9)", stderr.getvalue())
                     self.assertIn(diagnostic or "no diagnostic output", stderr.getvalue())
                     self.assertIn("reload skipped", stderr.getvalue())
+
+
+    def test_status_failure_reports_exit_and_diagnostic(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+
+        for key in profile.EFFECTS:
+            for diagnostic in ("read failed", ""):
+                with self.subTest(key=key, diagnostic=diagnostic):
+                    stdout, stderr = StringIO(), StringIO()
+                    index = list(profile.EFFECTS).index(key)
+                    results = [subprocess.CompletedProcess([], 0, "true", "")] * index
+                    results.append(subprocess.CompletedProcess([], 7, "", diagnostic))
+                    with patch("sys.argv", [str(BIN), "status"]), patch.object(profile.shutil, "which", return_value="/usr/bin/kwreadconfig6"), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stdout(stdout), redirect_stderr(stderr):
+                        self.assertEqual(profile.main(), 7)
+                    self.assertEqual(calls.call_count, index + 1)
+                    self.assertIn(f"{key} (exit 7)", stderr.getvalue())
+                    self.assertIn(diagnostic or "no diagnostic output", stderr.getvalue())
+                    self.assertIn("status incomplete", stderr.getvalue())
+                    self.assertNotIn("Configured preset:", stdout.getvalue())
+                    self.assertTrue(all(call.args[0][0] == "kwreadconfig6" for call in calls.call_args_list))
