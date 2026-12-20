@@ -35,7 +35,35 @@ jobs:
           vm=$!
           trap 'kill "$vm" 2>/dev/null || true; wait "$vm" 2>/dev/null || true' EXIT
           for ((i=0; i<300; i++)); do
-            if grep -Eq 'Reached target .*Multi-User System|login:' qemu-serial.log; then
+            if grep -Eq 'Reached target .*Multi-User System|(^|[[:space:]])[[:alnum:]_.-]+ login:[[:space:]]*
+              exit 0
+            fi
+            kill -0 "$vm" 2>/dev/null || break
+            sleep 2
+          done
+          tail -n 100 qemu-serial.log
+          echo 'Live kernel did not reach multi-user target' >&2
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Quantum-QEMU-log
+          path: qemu-serial.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameXOS-Quantum-ISO
+          path: |
+            GameXOS-Quantum.iso
+            GameXOS-Quantum.iso.sha256
+            boot-report.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Quantum-build-log
+          path: build.log
+ qemu-serial.log; then
               exit 0
             fi
             kill -0 "$vm" 2>/dev/null || break
