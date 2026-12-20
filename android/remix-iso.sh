@@ -61,14 +61,27 @@ with open(sys.argv[1], 'rb') as f:
     if f.read(4) == b'AVBf':
         raise SystemExit('Inner AVB protected image: unsupported')
 PY
-  if sudo grep -Ei 'verity|avb|hash|digest|signature' "$work/erofs-root/system_image_info.txt"; then
-    echo "Potential integrity metadata requires review"; exit 1
-  fi
+  sudo python3 - "$work/erofs-root/system_image_info.txt" <<'PY'
+import sys
+from pathlib import Path
+info = dict(line.split('=', 1) for line in Path(sys.argv[1]).read_text().splitlines() if '=' in line)
+if info.get('avb_system_hashtree_enable') != 'false':
+    raise SystemExit('Unknown or enabled hashtree configuration')
+if info.get('avb_system_add_hashtree_footer_args', ''):
+    raise SystemExit('Hashtree footer arguments require review')
+for key, value in info.items():
+    if key in ('avb_avbtool', 'avb_system_hashtree_enable', 'avb_system_add_hashtree_footer_args'):
+        continue
+    if any(word in key.lower() for word in ('avb', 'verity', 'hash', 'digest', 'signature')) and value:
+        raise SystemExit('Unreviewed integrity metadata: ' + key)
+PY
   sudo e2fsck -fn "$inner"
   dir=/etc
   if sudo debugfs -R 'stat /system/etc' "$inner" 2>/dev/null | grep -q 'Type: directory'; then dir=/system/etc; fi
   sudo debugfs -R "stat $dir" "$inner" 2>/dev/null | grep -q 'Type: directory'
   sudo debugfs -w -R "write $work/quantum-release $dir/quantum-release" "$inner"
+  sudo debugfs -w -R "ea_set $dir/quantum-release security.selinux u:object_r:system_file:s0" "$inner"
+  sudo debugfs -R "ea_list $dir/quantum-release" "$inner" 2>/dev/null | grep -q "security.selinux"
   sudo debugfs -R "cat $dir/quantum-release" "$inner" 2>/dev/null | cmp - "$work/quantum-release"
   sudo e2fsck -fn "$inner"
   echo "Rebuilding outer EROFS"
