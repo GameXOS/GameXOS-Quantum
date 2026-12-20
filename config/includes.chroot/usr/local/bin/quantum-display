@@ -33,9 +33,18 @@ def reported_modes(output):
     return [entry for entry in entries if isinstance(entry, dict)] if isinstance(entries, list) else []
 
 
+def reported_outputs(data):
+    """Require an output list, but isolate malformed individual connectors."""
+    entries = data["outputs"]
+    if not isinstance(entries, list):
+        raise ValueError("outputs must be a list")
+    return [entry for entry in entries if isinstance(entry, dict)
+            and isinstance(entry.get("name"), str) and entry["name"].strip()]
+
+
 def modes(data):
     lines = []
-    for output in data["outputs"]:
+    for output in reported_outputs(data):
         if not output.get("connected"):
             continue
         name = output["name"]
@@ -61,7 +70,7 @@ def modes(data):
 
 def vrr(data):
     lines = []
-    for output in data["outputs"]:
+    for output in reported_outputs(data):
         if not output.get("connected"):
             continue
         policy = output.get("vrrPolicy")
@@ -85,7 +94,7 @@ def resolution(size):
 def recommend(data):
     """Recommend only advertised modes at the current resolution."""
     lines = []
-    for output in data["outputs"]:
+    for output in reported_outputs(data):
         if not output.get("connected") or not output.get("enabled"):
             continue
         name = output["name"]
