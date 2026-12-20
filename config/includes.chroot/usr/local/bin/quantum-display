@@ -24,7 +24,7 @@ def modes(data):
             if min(key) <= 0 or not math.isfinite(hz) or hz <= 0:
                 continue
             rates = groups.setdefault(key, {})
-            rates[hz] = rates.get(hz, False) or (current is not None and str(mode["id"]) == current)
+            rates[hz] = rates.get(hz, False) or (current is not None and mode["id"] is not None and str(mode["id"]) == current)
         lines.append(f"{name} ({'enabled' if enabled else 'disabled'})")
         for (w, h), rates in sorted(groups.items(), reverse=True):
             values = [f"{hz:g}{'*' if active else ''}" for hz, active in sorted(rates.items())]
