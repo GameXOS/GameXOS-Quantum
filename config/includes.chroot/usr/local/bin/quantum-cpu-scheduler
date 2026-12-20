@@ -8,6 +8,8 @@ def report(root=Path('/proc')):
     result = {'load': None, 'cpu_pressure': None}
     try:
         fields = (root/'loadavg').read_text().split()
+        if len(fields) != 5 or not fields[4].isascii() or not fields[4].isdigit():
+            raise ValueError('invalid load snapshot format')
         running, total = map(int, fields[3].split('/'))
         averages = [float(value) for value in fields[:3]]
         if not all(math.isfinite(value) and value >= 0 for value in averages) or not 0 <= running <= total or total == 0:
