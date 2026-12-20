@@ -67,3 +67,17 @@ class DesktopProfileTest(unittest.TestCase):
         with patch("sys.argv", [str(BIN), "extreme"]), patch.object(profile.os, "geteuid", return_value=0), patch.object(profile.shutil, "which", return_value="/usr/bin/kwriteconfig6"), patch.object(profile.subprocess, "run") as calls:
             self.assertEqual(profile.main(), 1)
         calls.assert_not_called()
+
+    def test_partial_write_failure_skips_reload_and_reports_key(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        stderr = StringIO()
+        results = [subprocess.CompletedProcess([], 0),
+                   subprocess.CompletedProcess([], 9)]
+        with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
+            self.assertEqual(profile.main(), 9)
+        self.assertEqual(calls.call_count, 2)
+        self.assertIn("contrastEnabled", stderr.getvalue())
+        self.assertIn("partially saved", stderr.getvalue())
+        self.assertIn("reload skipped", stderr.getvalue())
