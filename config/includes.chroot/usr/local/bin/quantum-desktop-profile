@@ -18,7 +18,16 @@ EFFECTS = {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=("status", *EFFECTS["blurEnabled"]))
+    parser.add_argument("--preview", action="store_true",
+                        help="Show preset values without accessing or changing KDE settings")
     args = parser.parse_args()
+    if args.preview:
+        if args.profile == "status":
+            parser.error("--preview requires high, ultra or extreme")
+        print(f"Preview of {args.profile.capitalize()} KWin effects profile (no changes):")
+        for key, profiles in EFFECTS.items():
+            print(f"{key}: {'true' if profiles[args.profile] else 'false'}")
+        return 0
     if not shutil.which("kwreadconfig6" if args.profile == "status" else "kwriteconfig6"):
         print("Required KDE configuration tool is unavailable.", file=sys.stderr)
         return 1
