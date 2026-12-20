@@ -134,3 +134,24 @@ class SchedulerTest(unittest.TestCase):
             for total in ("0", "18446744073709551615"):
                 path.write_text(f"some avg10=0 avg60=0 avg300=0 total={total}")
                 self.assertEqual(report(root)["cpu_pressure"]["some"]["total"], int(total))
+
+    def test_decimal_counter_syntax(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pressure").mkdir()
+            for value in ("+1", "-0", "1_0", "١", "１", "1e0", ".5", "1."):
+                with self.subTest(value=value):
+                    (root / "loadavg").write_text(f"{value} 0 0 1/2 123")
+                    (root / "pressure/cpu").write_text(
+                        f"some avg10={value} avg60=0 avg300=0 total=1")
+                    result = report(root)
+                    self.assertIsNone(result["load"])
+                    self.assertIsNone(result["cpu_pressure"])
+            for value in ("0", "0.25", "100.00"):
+                with self.subTest(value=value):
+                    (root / "loadavg").write_text(f"{value} 0 0 1/2 123")
+                    (root / "pressure/cpu").write_text(
+                        f"some avg10={value} avg60=0 avg300=0 total=1")
+                    result = report(root)
+                    self.assertEqual(result["load"]["1m"], float(value))
+                    self.assertEqual(result["cpu_pressure"]["some"]["avg10"], float(value))
