@@ -100,3 +100,12 @@ class DisplayTest(unittest.TestCase):
                 result = tool["recommend"](dict(outputs=[screen]))
                 self.assertIn("invalid current resolution", result)
                 self.assertNotIn("144 Hz", result)
+
+    def test_null_current_mode_is_not_active_or_recommended(self):
+        screen = dict(name="DP-1", connected=True, enabled=True,
+                      modes=[dict(id=None, size=dict(width=1920, height=1080), refreshRate=144)])
+        for current in ({}, {"currentModeId": None}):
+            with self.subTest(current=current):
+                data = dict(outputs=[dict(screen, **current)])
+                self.assertNotIn("144*", tool["modes"](data))
+                self.assertIn("current mode unknown", tool["recommend"](data))
