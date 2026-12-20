@@ -19,6 +19,21 @@ case "${1:-status}" in
    else
     printf '  driver: unbound-or-unavailable\n'
    fi
+   # Identify the bound bus device independently of DRM card numbering.
+   if [ -L "$card/device/subsystem" ]; then
+    bus=$(readlink "$card/device/subsystem" 2>/dev/null) || bus=
+    case "${bus##*/}" in
+     pci|platform|usb|virtio|auxiliary|amba|host1x)
+      printf '  bus: %s\n' "${bus##*/}";;
+    esac
+   fi
+   if [ -L "$card/device" ]; then
+    target=$(readlink "$card/device" 2>/dev/null) || target=
+    case "${target##*/}" in
+     [0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F].[0-7])
+      printf '  pci_address: %s\n' "${target##*/}";;
+    esac
+   fi
    # Read runtime PM state without changing power policy.
    if [ -r "$card/device/power/runtime_status" ]; then
     state=$(cat "$card/device/power/runtime_status" 2>/dev/null) || state=
