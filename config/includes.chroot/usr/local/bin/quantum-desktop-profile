@@ -15,6 +15,11 @@ EFFECTS = {
 }
 
 
+def command_exit(code):
+    """Translate subprocess signal termination into a conventional shell status."""
+    return 128 - code if code < 0 else code
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=("status", *EFFECTS["blurEnabled"]))
@@ -47,7 +52,7 @@ def main():
                 detail = value.stderr.strip() or "no diagnostic output"
                 print(f"Cannot read {key} (exit {value.returncode}): {detail}; status incomplete.",
                       file=sys.stderr)
-                return value.returncode
+                return command_exit(value.returncode)
             observed[key] = value.stdout.strip() or "system default"
             print(f"{key}: {observed[key]}")
         matches = [
@@ -86,7 +91,7 @@ def main():
         detail = probe.stderr.strip() or "no diagnostic output"
         print(f"KWin is unreachable (exit {probe.returncode}): {detail}; no settings changed.",
               file=sys.stderr)
-        return probe.returncode
+        return command_exit(probe.returncode)
     for key, profiles in EFFECTS.items():
         try:
             result = subprocess.run(
@@ -102,7 +107,7 @@ def main():
             print(f"Cannot write {key} (exit {result.returncode}): {detail}; "
                   "settings may be partially saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
-            return result.returncode
+            return command_exit(result.returncode)
     # KConfig can reject or override writes (for example, immutable settings).
     for key, profiles in EFFECTS.items():
         expected = "true" if profiles[args.profile] else "false"
@@ -121,7 +126,7 @@ def main():
                       if readback.returncode else f"observed {actual or '<empty>'}")
             print(f"Cannot verify {key}: expected {expected}, {detail}; settings may be saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
-            return readback.returncode or 1
+            return command_exit(readback.returncode) or 1
     try:
         reload = subprocess.run([qdbus, "org.kde.KWin", "/KWin", "reconfigure"],
                                 text=True, capture_output=True, check=False, timeout=10)
@@ -133,7 +138,7 @@ def main():
         detail = reload.stderr.strip() or "no diagnostic output"
         print(f"Settings saved, but KWin reload failed (exit {reload.returncode}): {detail}; "
               "profile activation not verified.", file=sys.stderr)
-        return reload.returncode
+        return command_exit(reload.returncode)
     print(f"Configured {args.profile.capitalize()} KWin effects profile; KWin reload succeeded.")
     print("Runtime effect activation and GPU performance have not been verified.")
     return 0
