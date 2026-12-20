@@ -187,3 +187,21 @@ class DesktopProfileTest(unittest.TestCase):
                 self.assertEqual(calls.call_args.args[0][0], "kwreadconfig6")
                 self.assertIn("Cannot verify blurEnabled", stderr.getvalue())
                 self.assertIn("reload skipped", stderr.getvalue())
+
+    def test_success_distinguishes_configuration_from_runtime_activation(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        for name in ("high", "ultra", "extreme"):
+            with self.subTest(name=name):
+                stdout = StringIO()
+                with redirect_stdout(stdout):
+                    result, _ = self.apply(name)
+                self.assertEqual(result, 0)
+                self.assertIn(f"Configured {name.capitalize()} KWin effects profile", stdout.getvalue())
+                self.assertIn("Runtime effect activation and GPU performance have not been verified.", stdout.getvalue())
+
+    def test_missing_readback_tool_never_writes(self):
+        with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: None if tool == "kwreadconfig6" else "/usr/bin/" + tool), patch.object(profile.subprocess, "run") as calls:
+            self.assertEqual(profile.main(), 1)
+        calls.assert_not_called()
