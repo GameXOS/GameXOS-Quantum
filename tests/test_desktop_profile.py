@@ -96,3 +96,18 @@ class DesktopProfileTest(unittest.TestCase):
                 self.assertIn("contrastEnabled", stderr.getvalue())
                 self.assertIn("partially saved", stderr.getvalue())
                 self.assertIn("reload skipped", stderr.getvalue())
+
+    def test_interrupted_reload_reports_saved_settings(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+
+        for error in (subprocess.TimeoutExpired("qdbus6", 10), OSError("bus unavailable")):
+            with self.subTest(error=error):
+                stderr = StringIO()
+                results = [subprocess.CompletedProcess([], 0) for _ in profile.EFFECTS] + [error]
+                with patch.object(profile.os, "geteuid", return_value=1000), patch("sys.argv", [str(BIN), "extreme"]), patch.dict("os.environ", {"DBUS_SESSION_BUS_ADDRESS": "test"}), patch.object(profile.shutil, "which", side_effect=lambda tool: "/usr/bin/" + tool), patch.object(profile.subprocess, "run", side_effect=results) as calls, redirect_stderr(stderr):
+                    self.assertEqual(profile.main(), 1)
+                self.assertEqual(calls.call_count, len(profile.EFFECTS) + 1)
+                self.assertEqual(calls.call_args.args[0][-1], "reconfigure")
+                self.assertIn("Settings saved", stderr.getvalue())
+                self.assertIn("profile activation not verified", stderr.getvalue())
