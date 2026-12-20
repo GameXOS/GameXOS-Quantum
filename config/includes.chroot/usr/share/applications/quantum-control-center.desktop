@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=QuantumXOS Control Center
+Exec=/usr/bin/python3 /usr/local/lib/quantum-control-center.py
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
