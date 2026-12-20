@@ -24,6 +24,7 @@ def main():
         return 1
     if args.profile == "status":
         # Let KDE resolve user and system configuration layers, even without a user file.
+        observed = {}
         for key in EFFECTS:
             try:
                 value = subprocess.run(
@@ -34,9 +35,16 @@ def main():
                 print(f"Cannot read {key}: {exc}; status incomplete.", file=sys.stderr)
                 return 1
             if value.returncode:
-                print(f"Cannot read {key}: {value.stderr.strip()}", file=sys.stderr)
+                print(f"Cannot read {key}: {value.stderr.strip()}; status incomplete.", file=sys.stderr)
                 return value.returncode
-            print(f"{key}: {value.stdout.strip() or 'system default'}")
+            observed[key] = value.stdout.strip() or "system default"
+            print(f"{key}: {observed[key]}")
+        matches = [
+            name for name in EFFECTS["blurEnabled"]
+            if all(observed[key].lower() == ("true" if profiles[name] else "false")
+                   for key, profiles in EFFECTS.items())
+        ]
+        print(f"Configured preset: {matches[0] if len(matches) == 1 else 'custom or unknown'}")
         return 0
 
     # Never write root-owned desktop settings from a privileged invocation.
