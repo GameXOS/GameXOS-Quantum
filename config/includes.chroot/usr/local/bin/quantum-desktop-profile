@@ -48,10 +48,15 @@ def main():
         print("KWin reload tool unavailable; no settings changed.", file=sys.stderr)
         return 1
     for key, profiles in EFFECTS.items():
-        result = subprocess.run(
-            ["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
-             "--key", key, "true" if profiles[args.profile] else "false"],
-            check=False, timeout=10)
+        try:
+            result = subprocess.run(
+                ["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
+                 "--key", key, "true" if profiles[args.profile] else "false"],
+                check=False, timeout=10)
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            print(f"Cannot write {key}: {exc}; settings may be partially saved. "
+                  "KWin reload skipped; profile activation not verified.", file=sys.stderr)
+            return 1
         if result.returncode:
             print(f"Cannot write {key}; settings may be partially saved. "
                   "KWin reload skipped; profile activation not verified.", file=sys.stderr)
