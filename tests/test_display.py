@@ -169,3 +169,17 @@ class DisplayTest(unittest.TestCase):
         screen["modes"].append(dict(id=3, size=size, refreshRate=59.94))
         self.assertIn("1920x1080: 59.94 Hz", tool["modes"](data))
         self.assertIn("up to 59.94 Hz", tool["recommend"](data))
+
+    def test_malformed_refresh_rates_do_not_hide_valid_modes(self):
+        size = dict(width=1920, height=1080)
+        for invalid in (None, "", "invalid", [], {}, 10**400):
+            with self.subTest(invalid=invalid):
+                screen = dict(name="DP-1", connected=True, enabled=True,
+                              currentModeId="1", modes=[
+                                  dict(id=1, size=size, refreshRate=60),
+                                  dict(id=2, size=size, refreshRate=invalid),
+                                  dict(id=3, size=size),
+                                  dict(id=4, size=size, refreshRate=144)])
+                data = dict(outputs=[screen])
+                self.assertIn("60*, 144 Hz", tool["modes"](data))
+                self.assertIn("up to 144 Hz", tool["recommend"](data))
