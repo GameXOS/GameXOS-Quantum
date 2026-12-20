@@ -59,6 +59,9 @@ def recommend(data):
             lines.append(f"{name}: current mode unknown; no recommendation")
             continue
         size = current["size"]
+        if min(int(size["width"]), int(size["height"])) <= 0:
+            lines.append(f"{name}: invalid current resolution; no recommendation")
+            continue
         rates = []
         for mode in available:
             if mode["size"] != size:
