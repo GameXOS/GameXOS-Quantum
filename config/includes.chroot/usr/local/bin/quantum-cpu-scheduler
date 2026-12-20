@@ -10,7 +10,10 @@ def report(root=Path('/proc')):
         fields = (root/'loadavg').read_text().split()
         if len(fields) != 5 or not fields[4].isascii() or not fields[4].isdigit():
             raise ValueError('invalid load snapshot format')
-        running, total = map(int, fields[3].split('/'))
+        counts = fields[3].split('/')
+        if len(counts) != 2 or not all(value.isascii() and value.isdigit() for value in counts):
+            raise ValueError('invalid task count format')
+        running, total = map(int, counts)
         averages = [float(value) for value in fields[:3]]
         if not all(math.isfinite(value) and value >= 0 for value in averages) or not 0 <= running <= total or total == 0:
             raise ValueError('invalid load counters')
