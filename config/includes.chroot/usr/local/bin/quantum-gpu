@@ -151,7 +151,11 @@ case "${1:-status}" in
     label_file=${sensor%_input}_label
     if [ -r "$label_file" ]; then
      label=$(cat "$label_file" 2>/dev/null) || label=
-     [ -z "$label" ] || printf '    label: %s\n' "$label"
+     # Keep telemetry labels on one printable line.
+     case "$label" in
+      ''|*[![:print:]]*) ;;
+      *) printf '    label: %s\n' "$label";;
+     esac
     fi
    done
   done
