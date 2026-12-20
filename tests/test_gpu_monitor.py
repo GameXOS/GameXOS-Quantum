@@ -67,3 +67,19 @@ class GpuMonitorTest(unittest.TestCase):
                 self.assertIn("gpu_busy_percent: " + busy, output)
                 self.assertIn("mem_info_vram_total: 8589934592", output)
                 self.assertIn("mem_info_vram_used: 0", output)
+
+    def test_runtime_power_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            power = Path(tmp) / "card0/device/power"
+            power.mkdir(parents=True)
+            status = power / "runtime_status"
+            for state in ("active", "suspended", "suspending", "resuming",
+                          "unsupported", "error"):
+                status.write_text(state + "\n")
+                self.assertIn("runtime_status: " + state, self.monitor(tmp))
+                self.assertEqual(status.read_text(), state + "\n")
+            for state in ("", "invalid", "active\nsuspended"):
+                status.write_text(state + "\n")
+                self.assertNotIn("runtime_status:", self.monitor(tmp))
+            status.unlink()
+            self.assertNotIn("runtime_status:", self.monitor(tmp))
