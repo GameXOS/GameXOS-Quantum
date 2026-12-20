@@ -109,6 +109,16 @@ case "${1:-status}" in
     case "$value" in ''|*[!0-9]*) continue;; esac
     printf '  %s/%s: %s uW\n' "$(basename "$(dirname "$sensor")")" "${sensor##*/}" "$value"
    done
+   # Read cumulative energy in microjoules without resetting counters.
+   for sensor in "$card"/device/hwmon/hwmon*/energy[0-9]*_input; do
+    [ -r "$sensor" ] || continue
+    index=${sensor##*/energy}
+    index=${index%_input}
+    case "$index" in ''|*[!0-9]*) continue;; esac
+    value=$(cat "$sensor" 2>/dev/null) || continue
+    case "$value" in ''|*[!0-9]*) continue;; esac
+    printf '  %s/%s: %s uJ\n' "$(basename "$(dirname "$sensor")")" "${sensor##*/}" "$value"
+   done
    # Read fan tachometers in RPM without changing fan controls.
    for sensor in "$card"/device/hwmon/hwmon*/fan[0-9]*_input; do
     [ -r "$sensor" ] || continue
