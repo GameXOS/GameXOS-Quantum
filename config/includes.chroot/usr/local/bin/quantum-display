@@ -7,6 +7,15 @@ import subprocess
 import sys
 
 
+def mode_id(value):
+    """Normalize KScreen integer and string IDs, rejecting empty or malformed IDs."""
+    if type(value) is int:
+        return str(value)
+    if isinstance(value, str) and value.strip():
+        return value
+    return None
+
+
 def modes(data):
     lines = []
     for output in data["outputs"]:
@@ -15,7 +24,7 @@ def modes(data):
         name = output["name"]
         enabled = output.get("enabled")
         current_id = output.get("currentModeId")
-        current = str(current_id) if enabled and current_id is not None else None
+        current = mode_id(current_id) if enabled else None
         groups = {}
         for mode in output.get("modes", []):
             size = mode["size"]
@@ -24,7 +33,7 @@ def modes(data):
             if min(key) <= 0 or not math.isfinite(hz) or hz <= 0:
                 continue
             rates = groups.setdefault(key, {})
-            rates[hz] = rates.get(hz, False) or (current is not None and mode.get("id") is not None and str(mode["id"]) == current)
+            rates[hz] = rates.get(hz, False) or (current is not None and mode_id(mode.get("id")) == current)
         lines.append(f"{name} ({'enabled' if enabled else 'disabled'})")
         for (w, h), rates in sorted(groups.items(), reverse=True):
             values = [f"{hz:g}{'*' if active else ''}" for hz, active in sorted(rates.items())]
@@ -55,9 +64,9 @@ def recommend(data):
             continue
         name = output["name"]
         available = output.get("modes", [])
-        current_id = output.get("currentModeId")
+        current_id = mode_id(output.get("currentModeId"))
         current = next((m for m in available if current_id is not None and
-                        m.get("id") is not None and str(m["id"]) == str(current_id)), None)
+                        mode_id(m.get("id")) == current_id), None)
         if current is None:
             lines.append(f"{name}: current mode unknown; no recommendation")
             continue
@@ -67,7 +76,7 @@ def recommend(data):
             continue
         rates = []
         for mode in available:
-            if mode.get("id") is None or mode["size"] != size:
+            if mode_id(mode.get("id")) is None or mode["size"] != size:
                 continue
             hz = float(mode["refreshRate"])
             if math.isfinite(hz) and hz > 0:
