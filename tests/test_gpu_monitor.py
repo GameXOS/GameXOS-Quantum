@@ -352,3 +352,20 @@ class GpuMonitorTest(unittest.TestCase):
             for name in tuple(values)[3:]:
                 self.assertNotIn(name, output)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
+
+    def test_temperature_sensor_names_are_validated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sensor = Path(tmp) / "card0/device/hwmon/hwmon0"
+            sensor.mkdir(parents=True)
+            values = {"temp1_input": "42000", "temp12_input": "-5000",
+                      "temp2bad_input": "99000", "temp3_extra_input": "1000",
+                      "temp4_crit": "95000", "temp5_input": "invalid"}
+            for name, value in values.items():
+                (sensor / name).write_text(value + "\n")
+            before = {p: p.read_bytes() for p in sensor.iterdir()}
+            output = self.monitor(tmp)
+            self.assertIn("hwmon0/temp1_input: 42000 mC\n", output)
+            self.assertIn("hwmon0/temp12_input: -5000 mC\n", output)
+            for name in tuple(values)[2:]:
+                self.assertNotIn(name, output)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})

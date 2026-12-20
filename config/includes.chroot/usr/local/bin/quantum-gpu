@@ -141,6 +141,9 @@ case "${1:-status}" in
    done
    for sensor in "$card"/device/hwmon/hwmon*/temp[0-9]*_input; do
     [ -r "$sensor" ] || continue
+    index=${sensor##*/temp}
+    index=${index%_input}
+    case "$index" in ''|*[!0-9]*) continue;; esac
     value=$(cat "$sensor" 2>/dev/null) || continue
     case "$value" in -*) digits=${value#-};; *) digits=$value;; esac
     case "$digits" in ''|*[!0-9]*) continue;; esac
