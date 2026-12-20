@@ -41,7 +41,7 @@ def vrr(data):
             continue
         policy = output.get("vrrPolicy")
         labels = {0: "Never", 1: "Always", 2: "Automatic"}
-        label = labels.get(policy, str(policy)) if type(policy) in (int, str) else "not reported"
+        label = labels.get(policy, f"unknown ({policy})") if type(policy) is int else "not reported"
         lines.append(f"{output['name']}: VRR policy {label}; hardware support not inferred")
     return "\n".join(lines) if lines else "No connected displays reported."
 
